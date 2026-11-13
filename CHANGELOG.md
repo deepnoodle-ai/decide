@@ -6,6 +6,12 @@ may change the library API and the CLI.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-01
+
+decide reads values from documents, not only judgments: an invoice's
+number, total, and due date, each with where it is in the file. The
+Claude Code plugin checks commands on Team and Enterprise accounts.
+
 ### Added
 
 - **Read values, not only judgments.** `Text`, `Number`, `Date`, and
@@ -213,7 +219,8 @@ answers with probabilities, from the command line or from Go.
 - **Install** with `brew install deepnoodle-ai/tap/decide`, or download a
   binary with checksums.
 
-[Unreleased]: https://github.com/deepnoodle-ai/decide/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/deepnoodle-ai/decide/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/deepnoodle-ai/decide/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/deepnoodle-ai/decide/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/deepnoodle-ai/decide/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/deepnoodle-ai/decide/compare/v0.2.1...v0.3.0
