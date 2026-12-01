@@ -58,7 +58,7 @@ func TestQuestionsMatchTheCLI(t *testing.T) {
 			case "date":
 				typed = tmpl.Date(key)
 			case "spans":
-				typed = tmpl.Spans(key)
+				typed = q
 			}
 			if typed == nil || tmpl.Choice(key) != nil && q.QuestionType() != "choice" {
 				t.Errorf("%s %s: typed accessor does not match type %s", tmpl.Name(), key, q.QuestionType())
@@ -139,7 +139,7 @@ func TestFlaggedValues(t *testing.T) {
 	if templates.InvoiceFields.Flagged("total", d) || templates.InvoiceFields.Flagged("due", (*decide.DateAnswer)(nil)) {
 		t.Fatal("an answer of the wrong type, or nil, is flagged")
 	}
-	if templates.InvoiceFields.Text("total") != nil || templates.InvoiceFields.Spans("number") != nil {
+	if templates.InvoiceFields.Text("total") != nil || templates.InvoiceFields.Date("number") != nil {
 		t.Fatal("the wrong type returns a question")
 	}
 }

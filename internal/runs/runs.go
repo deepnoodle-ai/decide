@@ -35,7 +35,6 @@ import (
 	"time"
 
 	"github.com/deepnoodle-ai/decide"
-	"github.com/deepnoodle-ai/decide/cloudflare"
 	"github.com/deepnoodle-ai/decide/internal/cache"
 	"github.com/deepnoodle-ai/decide/internal/source"
 	"github.com/deepnoodle-ai/decide/internal/template"
@@ -816,8 +815,9 @@ func (r *Run) ask(ctx context.Context, client *decide.Client, req *decide.Reques
 		}
 		return res, nil
 	}
-	if n, ok := cloudflare.Passes(resp); ok {
-		res.Passes = n
+	// Clairic bills by the pass and reports the count in the usage.
+	if raw, ok := resp.Usage.Extra["passes"]; ok {
+		json.Unmarshal(raw, &res.Passes)
 	}
 	res.Answers = map[string]json.RawMessage{}
 	for key, a := range resp.Answers {

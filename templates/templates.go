@@ -185,13 +185,6 @@ func (t *Template) Date(key string) *decide.DateQuestion {
 	return q
 }
 
-// Spans returns a new copy of the spans question named key, or nil when
-// key names no such question.
-func (t *Template) Spans(key string) *decide.SpansQuestion {
-	q, _ := t.Question(key).(*decide.SpansQuestion)
-	return q
-}
-
 // Flag returns the template's flag for the question named key, as written
 // in template.json, such as "yes >= 80%". A condition with no threshold,
 // such as "no", holds when that answer is at least 60% likely. It is nil
