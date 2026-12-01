@@ -104,8 +104,11 @@ type Item struct {
 	State json.RawMessage `json:"state,omitempty"` // what the model sees; empty when the item has parts
 	Parts []Part          `json:"parts,omitempty"` // the item cut into pieces, when it is too large to send whole
 	Image *ImageData      `json:"-"`
-	Diff  bool            `json:"-"` // a change read from a diff
-	Code  bool            `json:"-"` // a change to a file whose functions can be found
+	// Origin is where State's content starts in the file, for text read
+	// from a file and sent whole; nil otherwise.
+	Origin *Origin `json:"-"`
+	Diff   bool    `json:"-"` // a change read from a diff
+	Code   bool    `json:"-"` // a change to a file whose functions can be found
 }
 
 // Part is one piece of an item too large to send whole.
@@ -113,6 +116,33 @@ type Part struct {
 	Lines string          `json:"lines,omitempty"` // the file's lines in this part, such as "120-260"; empty for a record
 	Size  int             `json:"size"`            // the size of its text, for weighting answers
 	State json.RawMessage `json:"state"`
+	// Origin is where the part's content starts in the file; nil for a
+	// part of a record.
+	Origin *Origin `json:"-"`
+}
+
+// Origin is where an item's or part's text starts in its file, so a
+// position in the text can be given in the file.
+type Origin struct {
+	Line   int `json:"line"`   // from 1
+	Offset int `json:"offset"` // bytes from the start of the file, reading CRLF as LF
+}
+
+// lineOffsets returns the byte offset of each line in the text that joins
+// lines with "\n".
+func lineOffsets(lines []string) []int {
+	out := make([]int, len(lines))
+	n := 0
+	for i, l := range lines {
+		out[i] = n
+		n += len(l) + 1
+	}
+	return out
+}
+
+// originOf is where a piece starts in the file.
+func originOf(offsets []int, p piece) *Origin {
+	return &Origin{Line: p.start, Offset: offsets[p.start-1] + p.skip}
 }
 
 // Units of items that are not text.
@@ -549,6 +579,7 @@ func (w *walker) file(path, label string, explicit bool) error {
 // each paragraph or section of it.
 func (w *walker) text(label, data string, md bool, each string, explicit bool) error {
 	lines := strings.Split(strings.ReplaceAll(data, "\r\n", "\n"), "\n")
+	offsets := lineOffsets(lines)
 	lang := strings.TrimPrefix(filepath.Ext(label), ".")
 	if label == "stdin" {
 		lang = ""
@@ -562,7 +593,7 @@ func (w *walker) text(label, data string, md bool, each string, explicit bool) e
 			pieces = plainParagraphs(lines)
 		}
 		for _, p := range pieces {
-			if err := w.piece(label+":"+strconv.Itoa(p.start), template.EachParagraph, label, p, lines, md); err != nil {
+			if err := w.piece(label+":"+strconv.Itoa(p.start), template.EachParagraph, label, p, lines, offsets, md); err != nil {
 				return err
 			}
 		}
@@ -587,7 +618,7 @@ func (w *walker) text(label, data string, md bool, each string, explicit bool) e
 			if p.anchor != "" {
 				l = label + "#" + p.anchor
 			}
-			if err := w.piece(l, template.EachSection, label, p, lines, md); err != nil {
+			if err := w.piece(l, template.EachSection, label, p, lines, offsets, md); err != nil {
 				return err
 			}
 		}
@@ -598,14 +629,14 @@ func (w *walker) text(label, data string, md bool, each string, explicit bool) e
 	budget := budget(label)
 	if jsonSize(text) <= budget {
 		state, _ := json.Marshal(map[string]string{"path": label, "language": lang, "content": text})
-		return w.emit(Item{Label: label, Unit: template.EachFile, State: state})
+		return w.emit(Item{Label: label, Unit: template.EachFile, State: state, Origin: &Origin{Line: 1}})
 	}
 	it := Item{Label: label, Unit: template.EachFile}
 	parts := split(lines, 1, len(lines), structureOf(label, lines, md), budget)
 	for i, p := range parts {
 		state, _ := json.Marshal(partState{Path: label, Language: lang, Section: p.section, Lines: p.lines(),
 			Part: fmt.Sprintf("%d of %d", i+1, len(parts)), Content: p.text})
-		it.Parts = append(it.Parts, Part{Lines: p.lines(), Size: len(p.text), State: state})
+		it.Parts = append(it.Parts, Part{Lines: p.lines(), Size: len(p.text), State: state, Origin: originOf(offsets, p)})
 	}
 	return w.emit(it)
 }
@@ -647,6 +678,7 @@ func structureOf(path string, lines []string, md bool) structure {
 func (w *walker) functions(label, data string, lang *language, explicit bool) error {
 	data = strings.ReplaceAll(data, "\r\n", "\n")
 	lines := strings.Split(data, "\n")
+	offsets := lineOffsets(lines)
 	c, err := lang.find(data)
 	if err != nil {
 		w.lost = append(w.lost, label)
@@ -669,12 +701,13 @@ func (w *walker) functions(label, data string, lang *language, explicit bool) er
 		if jsonSize(text) <= budget {
 			it.State, _ = json.Marshal(partState{Path: label, Language: ext, Function: f.name,
 				Lines: piece{start: f.lead, end: f.end}.lines(), Context: context, Content: text})
+			it.Origin = originOf(offsets, piece{start: f.lead})
 		} else {
 			parts := split(lines, f.lead, f.end, plainStructure(lines), budget)
 			for i, p := range parts {
 				state, _ := json.Marshal(partState{Path: label, Language: ext, Function: f.name, Lines: p.lines(),
 					Part: fmt.Sprintf("%d of %d", i+1, len(parts)), Context: context, Content: p.text})
-				it.Parts = append(it.Parts, Part{Lines: p.lines(), Size: len(p.text), State: state})
+				it.Parts = append(it.Parts, Part{Lines: p.lines(), Size: len(p.text), State: state, Origin: originOf(offsets, p)})
 			}
 		}
 		if err := w.emit(it); err != nil {
@@ -724,7 +757,7 @@ type partState struct {
 }
 
 // piece emits a paragraph or section, cut into parts when it is too large.
-func (w *walker) piece(label, unit, path string, p piece, lines []string, md bool) error {
+func (w *walker) piece(label, unit, path string, p piece, lines []string, offsets []int, md bool) error {
 	value, _ := json.Marshal(p.text)
 	if unit == template.EachSection && p.section != "" {
 		value, _ = json.Marshal(p.section) // "Install › macOS" says more than "#macos"
@@ -732,7 +765,7 @@ func (w *walker) piece(label, unit, path string, p piece, lines []string, md boo
 	budget := budget(path)
 	if jsonSize(p.text) <= budget {
 		state, _ := json.Marshal(partState{Path: path, Section: p.section, Content: p.text})
-		return w.emit(Item{Label: label, Unit: unit, Value: value, State: state})
+		return w.emit(Item{Label: label, Unit: unit, Value: value, State: state, Origin: originOf(offsets, p)})
 	}
 	if unit != template.EachSection || p.section == "" {
 		value, _ = json.Marshal(preview(p.text)) // each part's result keeps a copy
@@ -746,7 +779,7 @@ func (w *walker) piece(label, unit, path string, p piece, lines []string, md boo
 		}
 		state, _ := json.Marshal(partState{Path: path, Section: section, Lines: part.lines(),
 			Part: fmt.Sprintf("%d of %d", i+1, len(parts)), Content: part.text})
-		it.Parts = append(it.Parts, Part{Lines: part.lines(), Size: len(part.text), State: state})
+		it.Parts = append(it.Parts, Part{Lines: part.lines(), Size: len(part.text), State: state, Origin: originOf(offsets, part)})
 	}
 	return w.emit(it)
 }
