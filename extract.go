@@ -235,7 +235,7 @@ func (q *TextQuestion) ValidateAnswer(a Answer) error {
 	if !ok || ta == nil {
 		return fail(ReasonDecodeFailed, "answer is %T, want *TextAnswer", a)
 	}
-	return checkValue(ta.Found, ta.src)
+	return asError(checkValue(ta.Found, ta.src))
 }
 
 // ValidateAnswer checks a number answer: the number is finite, Found is
@@ -248,7 +248,7 @@ func (q *NumberQuestion) ValidateAnswer(a Answer) error {
 	if na.Value != nil && !finite(*na.Value) {
 		return fail(ReasonNotFinite, "number is %v", *na.Value)
 	}
-	return checkValue(na.Found, na.src)
+	return asError(checkValue(na.Found, na.src))
 }
 
 // ValidateAnswer checks a date answer: Found is finite and in [0,1], and a
@@ -258,7 +258,7 @@ func (q *DateQuestion) ValidateAnswer(a Answer) error {
 	if !ok || da == nil {
 		return fail(ReasonDecodeFailed, "answer is %T, want *DateAnswer", a)
 	}
-	return checkValue(da.Found, da.src)
+	return asError(checkValue(da.Found, da.src))
 }
 
 // ValidateAnswer checks a spans answer: there are no more passages than
@@ -303,6 +303,14 @@ func checkValue(found *float64, src wireSource) *AnswerError {
 		}
 	}
 	return nil
+}
+
+// asError returns ae as an error, and nil (not a typed nil) when ae is nil.
+func asError(ae *AnswerError) error {
+	if ae == nil {
+		return nil
+	}
+	return ae
 }
 
 // validMax reports whether n is a Spans question's Max that can be sent.
