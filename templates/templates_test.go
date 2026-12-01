@@ -1,12 +1,14 @@
 package templates_test
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/deepnoodle-ai/decide"
+	"github.com/deepnoodle-ai/decide/decidetest"
 	"github.com/deepnoodle-ai/decide/internal/template"
 	"github.com/deepnoodle-ai/decide/templates"
 )
@@ -49,6 +51,14 @@ func TestQuestionsMatchTheCLI(t *testing.T) {
 				typed = tmpl.Choice(key)
 			case "score":
 				typed = tmpl.Score(key)
+			case "text":
+				typed = tmpl.Text(key)
+			case "number":
+				typed = tmpl.Number(key)
+			case "date":
+				typed = tmpl.Date(key)
+			case "spans":
+				typed = tmpl.Spans(key)
 			}
 			if typed == nil || tmpl.Choice(key) != nil && q.QuestionType() != "choice" {
 				t.Errorf("%s %s: typed accessor does not match type %s", tmpl.Name(), key, q.QuestionType())
@@ -99,6 +109,38 @@ func TestFlagged(t *testing.T) {
 	}
 	if templates.Relevance.Flag("relevant") != nil {
 		t.Fatal("an unflagged question has a flag")
+	}
+}
+
+// InvoiceFields flags a missing total or due date, read through typed
+// handles on a fake Liquid server.
+func TestFlaggedValues(t *testing.T) {
+	const invoice = "Invoice INV-2291\nTotal: 1 080,00 EUR\n"
+	server := decidetest.NewServer(t)
+	server.Answer("number", decidetest.TextAnswer(invoice, "INV-2291"))
+	server.Answer("total", decidetest.NumberAnswer(invoice, "1 080,00 EUR", 1080, "EUR"))
+	req := decide.NewRequest(invoice)
+	number := decide.Ask(req, "number", templates.InvoiceFields.Text("number"))
+	total := decide.Ask(req, "total", templates.InvoiceFields.Number("total"))
+	due := decide.Ask(req, "due", templates.InvoiceFields.Date("due"))
+	resp, err := server.Client(t).SystemOne(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, _ := number.From(resp)
+	tot, _ := total.From(resp)
+	d, _ := due.From(resp)
+	if !n.Position.Checked() || templates.InvoiceFields.Flagged("number", n) {
+		t.Fatalf("number: %+v", n)
+	}
+	if templates.InvoiceFields.Flagged("total", tot) || !templates.InvoiceFields.Flagged("due", d) {
+		t.Fatalf("total flagged %v, due flagged %v", templates.InvoiceFields.Flagged("total", tot), templates.InvoiceFields.Flagged("due", d))
+	}
+	if templates.InvoiceFields.Flagged("total", d) || templates.InvoiceFields.Flagged("due", (*decide.DateAnswer)(nil)) {
+		t.Fatal("an answer of the wrong type, or nil, is flagged")
+	}
+	if templates.InvoiceFields.Text("total") != nil || templates.InvoiceFields.Spans("number") != nil {
+		t.Fatal("the wrong type returns a question")
 	}
 }
 
