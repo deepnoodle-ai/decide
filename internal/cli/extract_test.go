@@ -825,6 +825,7 @@ func TestValueTemplatesOnMedia(t *testing.T) {
 	tests := []struct {
 		name, liquid string
 		cloudflare   bool
+		openai       bool
 		args         []string
 		want         []string
 		not          []string
@@ -852,6 +853,12 @@ func TestValueTemplatesOnMedia(t *testing.T) {
 			not: []string{"liquid", "Liquid", "passages"}},
 		{name: "image judgments on Clairic, no --provider", cloudflare: true, args: []string{"img-judge", "scan.png", "--model", "clairic"},
 			want: []string{"Run it with --model clef, or without --model"}, not: []string{"liquid", "Liquid", "passages"}},
+		{name: "image judgments, clairic on OpenAI", args: []string{"img-judge", "scan.png", "--provider", "openai", "--model", "clairic"},
+			want: []string{"clairic is a model of Cloudflare, not OpenAI", "Run it with --provider cloudflare --model clairic"},
+			not:  []string{"answers only text"}},
+		{name: "image judgments, clairic with an OpenAI key", openai: true, args: []string{"img-judge", "scan.png", "--model", "clairic"},
+			want: []string{"clairic is a model of Cloudflare, not OpenAI", "Run it with --provider cloudflare --model clairic"},
+			not:  []string{"answers only text"}},
 		{name: "PDF values", args: []string{"pdf-values", "doc.pdf"},
 			want: []string{"pdf-values reads values from PDFs, and no provider does that yet"}},
 		{name: "text values on a named image", liquid: "lq", args: []string{"text-values", "scan.png"},
@@ -871,6 +878,9 @@ func TestValueTemplatesOnMedia(t *testing.T) {
 			if tt.cloudflare {
 				t.Setenv("CLOUDFLARE_AUTH_TOKEN", "cf")
 				t.Setenv("CLOUDFLARE_ACCOUNT_ID", "acct")
+			}
+			if tt.openai {
+				t.Setenv("OPENAI_API_KEY", "sk")
 			}
 			out := runReal(append([]string{"run"}, tt.args...)...)
 			if out.code != 1 {

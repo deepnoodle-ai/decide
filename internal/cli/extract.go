@@ -194,6 +194,12 @@ func checkTypes(s *template.Template, provider, model string, chosen bool) error
 	if answersAll(provider, model, types) && (!media || slices.Contains(mediaTakers(s, s.Input), provider)) {
 		return nil
 	}
+	// A model of another provider, such as --model clairic with OpenAI,
+	// says so first, since the messages below describe the model in use.
+	if owner := modelProvider(model); owner != "" && owner != provider {
+		return cli.Errorf("%s is a model of %s, not %s", clean(model), providerNames[owner], providerNames[provider]).
+			Hint(fmt.Sprintf("Run it with --provider %s --model %s", owner, clean(model)))
+	}
 	if media {
 		// Liquid reads text only, so Clairic is the one provider left.
 		e := cli.Errorf("%s %s, which only Cloudflare's Clairic does", s.Name, readsFrom(s, s.Input))
@@ -231,10 +237,6 @@ func checkTypes(s *template.Template, provider, model string, chosen bool) error
 		}
 		b.WriteString("To check your data first without a key, add --dry-run.")
 		return e.Hint(b.String())
-	}
-	if owner := modelProvider(model); owner != "" && owner != provider {
-		return cli.Errorf("%s is a model of %s, not %s", clean(model), providerNames[owner], providerNames[provider]).
-			Hint(fmt.Sprintf("Run it with --provider %s --model %s", owner, clean(model)))
 	}
 	have := typesOf(provider, model)
 	var e *cli.CommandError
