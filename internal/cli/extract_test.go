@@ -847,6 +847,12 @@ func TestValueTemplatesOnMedia(t *testing.T) {
 			want: []string{"pdf-values reads values from PDFs, and no provider does that yet"}},
 		{name: "text values on a named image", liquid: "lq", args: []string{"text-values", "scan.png"},
 			want: []string{"Run it with --provider cloudflare --model clairic"}, not: []string{"OpenAI", "Gemini"}},
+		{name: "invoice-fields on a named image, no key", args: []string{"invoice-fields", "scan.png"},
+			want: []string{"scan.png is an image, and no provider can answer invoice-fields about it", "Run invoice-fields on text instead."},
+			not:  []string{"LIQUID_API_KEY"}},
+		{name: "text values on a named PDF, no key", args: []string{"text-values", "doc.pdf"},
+			want: []string{"doc.pdf is a PDF, and no provider can answer text-values about it", "No provider reads values from PDFs yet."},
+			not:  []string{"export"}},
 		{name: "invoice-fields on a named image", liquid: "lq", args: []string{"invoice-fields", "scan.png"},
 			want: []string{"No provider reads values from images and answers yes-or-no"}, not: []string{"--provider"}},
 	}

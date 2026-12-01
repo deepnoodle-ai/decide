@@ -167,6 +167,15 @@ func (a *App) run(c *cli.Context) error {
 		if err := noMediaTaker(s, s.Input); err != nil {
 			return err
 		}
+	} else if s.ReadsValues() {
+		// Nor a media file named for a text template, before any key is
+		// asked for.
+		for _, p := range paths {
+			if k := source.NamedKind(p); k != "" && len(mediaTakers(s, k)) == 0 {
+				return cli.Errorf("%s is %s, and no provider can answer %s about it", clean(p), source.MediaNoun(k), s.Name).
+					Hint(providerHint(s, k))
+			}
+		}
 	}
 	provider, model := providerOf(c, s)
 	opts.Media = mediaOptions(provider)
