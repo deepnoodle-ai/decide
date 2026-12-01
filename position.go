@@ -21,7 +21,9 @@ import (
 // request: by Client.SystemOne, or DecodeResponse with a request. It is in
 // one of three states:
 //
-//   - checked: the text as written equals the state at Start:End;
+//   - checked: the text as written equals the state at Start:End. When the
+//     provider's offsets do not hold that text, Start and End are those of
+//     its occurrence nearest to them;
 //   - failed: the provider gave a position, but the state there is not the
 //     text it quoted. Path is kept, and Start and End are 0;
 //   - not given: the provider gave no position, the value is missing, or
@@ -154,7 +156,10 @@ func newSourceChecker(req *Request) *sourceChecker {
 	return c
 }
 
-// position checks one value against the state.
+// position checks one value against the state. When the provider's
+// offsets do not hold the quoted text, the occurrence of the text nearest
+// to them is taken, since providers may count in a rendering of the state
+// that decide cannot reproduce exactly.
 func (c *sourceChecker) position(found *float64, quoted string, src wireSource) *Position {
 	if src.span == nil || isMissing(found) || c.media || c.unusable {
 		return nil
@@ -165,6 +170,9 @@ func (c *sourceChecker) position(found *float64, quoted string, src wireSource) 
 			if ok && c.str[s:e] == quoted {
 				return &Position{Start: s, End: e, state: positionChecked}
 			}
+			if s, ok := nearest(c.str, quoted, byteAt(c.str, src.span[0])); ok {
+				return &Position{Start: s, End: s + len(quoted), state: positionChecked}
+			}
 		}
 		return &Position{state: positionFailed}
 	}
@@ -174,17 +182,56 @@ func (c *sourceChecker) position(found *float64, quoted string, src wireSource) 
 	path := *src.path
 	failed := &Position{Path: path, state: positionFailed}
 	l, ok := c.leaf(path)
-	if !ok || quoted == "" {
-		return failed // no such path, or a path to a number, boolean, or null
+	if !ok || quoted == "" || !spanOK(src.span) {
+		return failed // no such path, a path to a number, boolean, or null, or a malformed span
 	}
 	if s, e, ok := c.mapRendered(l, src.span); ok && l.value[s:e] == quoted {
 		return &Position{Path: path, Start: s, End: e, state: positionChecked}
 	}
-	if strings.Count(l.value, quoted) == 1 {
-		s := strings.Index(l.value, quoted)
+	// The provider's offset, as bytes into the leaf's encoded contents.
+	at := min(max(byteAt(string(c.rendered), src.span[0])-l.start, 0), len(l.value))
+	if s, ok := nearest(l.value, quoted, at); ok {
 		return &Position{Path: path, Start: s, End: s + len(quoted), state: positionChecked}
 	}
 	return failed
+}
+
+// nearest returns the byte offset of the occurrence of quoted in s nearest
+// to at, or false when quoted does not occur in s.
+func nearest(s, quoted string, at int) (int, bool) {
+	best := -1
+	for i := 0; i <= len(s)-len(quoted); {
+		j := strings.Index(s[i:], quoted)
+		if j < 0 {
+			break
+		}
+		j += i
+		if best < 0 || abs(j-at) < abs(best-at) {
+			best = j
+		}
+		i = j + 1
+	}
+	return best, best >= 0
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}
+
+// byteAt converts an offset in code points of s to bytes, or len(s) when
+// it is past the end.
+func byteAt(s string, cp int) int {
+	n := 0
+	for i := range s {
+		if n == cp {
+			return i
+		}
+		n++
+	}
+	return len(s)
 }
 
 // leaf returns the string at path in the state.

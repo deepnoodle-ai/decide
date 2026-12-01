@@ -122,7 +122,8 @@ func TestPositionNonASCII(t *testing.T) {
 	if state[16:20] != "Zoë" {
 		t.Fatal("bad test")
 	}
-	failedAt(t, resp.Answers["bytes"].(*decide.TextAnswer).Position, "")
+	// Offsets in bytes hold other text, so the nearest occurrence is taken.
+	checkedAt(t, resp.Answers["bytes"].(*decide.TextAnswer).Position, "", 16, 20)
 
 	// MarshalJSON writes the provider's span in code points, not bytes.
 	b, err := json.Marshal(name)
@@ -137,11 +138,18 @@ func TestPositionNonASCII(t *testing.T) {
 func TestPositionOutOfRange(t *testing.T) {
 	req := decide.NewRequest("short")
 	decide.Ask(req, "a", decide.Text("?"))
-	for _, span := range []string{`[0, 6]`, `[9, 12]`, `[3, 1]`, `[0]`} {
+	// Offsets past the end fall back to the text's occurrence.
+	for _, span := range []string{`[0, 6]`, `[9, 12]`} {
+		resp := decodeWith(t, req, []byte(`{"answers": {"a": {"type": "text", "text": "short", "span": `+span+`, "found": 1}}}`))
+		checkedAt(t, resp.Answers["a"].(*decide.TextAnswer).Position, "", 0, 5)
+	}
+	for _, span := range []string{`[3, 1]`, `[0]`} {
 		resp := decodeWith(t, req, []byte(`{"answers": {"a": {"type": "text", "text": "short", "span": `+span+`, "found": 1}}}`))
 		failedAt(t, resp.Answers["a"].(*decide.TextAnswer).Position, "")
 	}
-	resp := decodeWith(t, req, []byte(`{"answers": {"a": {"type": "text", "text": "", "span": [5, 5], "found": 1}}}`))
+	resp := decodeWith(t, req, []byte(`{"answers": {"a": {"type": "text", "text": "long", "span": [0, 4], "found": 1}}}`))
+	failedAt(t, resp.Answers["a"].(*decide.TextAnswer).Position, "") // not in the state
+	resp = decodeWith(t, req, []byte(`{"answers": {"a": {"type": "text", "text": "", "span": [5, 5], "found": 1}}}`))
 	failedAt(t, resp.Answers["a"].(*decide.TextAnswer).Position, "")
 }
 
@@ -192,14 +200,21 @@ func TestPositionEscapedLeaf(t *testing.T) {
 	// {"note": "ACME a\nb ACME"} renders the note as "ACME a\nb ACME" with
 	// the newline escaped, starting at code point 13. The second ACME is at
 	// [23, 27) in the rendering and [9, 13) in the decoded string; the text
-	// occurs twice, so only the rendering mapping can place it.
+	// occurs twice, so the rendering mapping places it, or else the
+	// occurrence nearest the provider's offset.
 	req := decide.NewRequest(map[string]any{"note": "ACME a\nb ACME"})
 	decide.Ask(req, "a", decide.Text("?"))
 	resp := decodeWith(t, req, []byte(`{"answers": {"a": {"type": "text", "text": "ACME", "span": [23, 27], "found": 1, "path": "/note"}}}`))
 	checkedAt(t, resp.Answers["a"].(*decide.TextAnswer).Position, "/note", 9, 13)
 
-	resp = decodeWith(t, req, []byte(`{"answers": {"a": {"type": "text", "text": "ACME", "span": [0, 4], "found": 1, "path": "/note"}}}`))
-	failedAt(t, resp.Answers["a"].(*decide.TextAnswer).Position, "/note") // twice in the leaf
+	// [22, 26) cuts the second ACME one code point early, as a rendering
+	// that differs a little would.
+	resp = decodeWith(t, req, []byte(`{"answers": {"a": {"type": "text", "text": "ACME", "span": [22, 26], "found": 1, "path": "/note"}}}`))
+	checkedAt(t, resp.Answers["a"].(*decide.TextAnswer).Position, "/note", 9, 13)
+	resp = decodeWith(t, req, []byte(`{"answers": {"a": {"type": "text", "text": "ACME", "span": [13, 17], "found": 1, "path": "/note"}}}`))
+	checkedAt(t, resp.Answers["a"].(*decide.TextAnswer).Position, "/note", 0, 4)
+	resp = decodeWith(t, req, []byte(`{"answers": {"a": {"type": "text", "text": "ACNE", "span": [23, 27], "found": 1, "path": "/note"}}}`))
+	failedAt(t, resp.Answers["a"].(*decide.TextAnswer).Position, "/note") // not in the leaf
 }
 
 func TestPositionArrayState(t *testing.T) {

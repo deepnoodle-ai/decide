@@ -54,8 +54,10 @@
 // Each value and passage has a [Position], which decide checks against the
 // state it sent whenever it decodes a response with its request, even with
 // validation off: Checked reports that the state at those offsets is the
-// text the provider quoted, and Failed that it is not. Offsets are bytes
-// into the state, or into the string at Path for an object state.
+// text the provider quoted, and Failed that the text is not there. When the
+// provider's offsets hold other text, decide takes the text's occurrence
+// nearest to them. Offsets are bytes into the state, or into the string at
+// Path for an object state.
 //
 // A question can be about a file: attach an image, PDF, audio clip, or video
 // with [WithMedia]. The call is the same on every provider. A provider that
