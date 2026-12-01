@@ -333,3 +333,50 @@ func TestPassesNil(t *testing.T) {
 		t.Fatal("Passes(nil) reported a count")
 	}
 }
+
+// TestClairicTypedAnswers sends typed questions through a client and checks
+// that the translated answers decode with their positions checked.
+func TestClairicTypedAnswers(t *testing.T) {
+	var result map[string]json.RawMessage
+	if err := json.Unmarshal(readFile(t, "clairic-example-response.json"), &result); err != nil {
+		t.Fatal(err)
+	}
+	var answers map[string]json.RawMessage
+	_ = json.Unmarshal(result["answers"], &answers)
+	delete(answers, "days_to_pay") // not asked
+	result["answers"], _ = json.Marshal(answers)
+	recorded, _ := json.Marshal(result)
+
+	client, _ := newClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(envelope(t, recorded))
+	}, decide.WithModel("clairic"))
+	var docs struct{ State string }
+	_ = json.Unmarshal(readFile(t, "clairic-example-request.json"), &docs)
+
+	req := decide.NewRequest(docs.State)
+	number := decide.Ask(req, "invoice_number", decide.Text("The invoice number"))
+	due := decide.Ask(req, "due_date", decide.Date("Issue date plus the net payment days"))
+	total := decide.Ask(req, "total", decide.Number("Amount due including shipping", decide.Unit("USD")))
+	contacts := decide.Ask(req, "contacts", decide.Spans("Each contact person"))
+	po := decide.Ask(req, "po_number", decide.Text("Purchase order number"))
+	resp, err := client.SystemOne(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, err := number.From(resp); err != nil || *a.Value != "INV-2291" || !a.Position.Checked() ||
+		docs.State[a.Position.Start:a.Position.End] != "INV-2291" {
+		t.Errorf("invoice_number = %+v, %v", a, err)
+	}
+	if a, err := due.From(resp); err != nil || *a.Value != "2026-10-02" || a.Position != nil {
+		t.Errorf("due_date = %+v, %v", a, err)
+	}
+	if a, err := total.From(resp); err != nil || *a.Value != 1080 || a.Position != nil || a.Missing() {
+		t.Errorf("total = %+v, %v", a, err)
+	}
+	if a, err := contacts.From(resp); err != nil || len(a.Passages) != 2 || !a.Passages[1].Position.Checked() {
+		t.Errorf("contacts = %+v, %v", a, err)
+	}
+	if a, err := po.From(resp); err != nil || !a.Missing() || a.Value != nil || a.Position != nil {
+		t.Errorf("po_number = %+v, %v", a, err)
+	}
+}
