@@ -38,12 +38,28 @@ var questionTypes = map[string][]string{
 // that reads values, and the model it uses on each.
 var valueProviders = []struct{ provider, model string }{{"liquid", "d1.2"}, {"cloudflare", "clairic"}}
 
-// typesOf returns the question types a provider's model answers.
+// typesOf returns the question types a provider's model answers. A model
+// that questionTypes lists under another provider answers none here.
 func typesOf(provider, model string) []string {
 	if t, ok := questionTypes[provider+" "+model]; ok {
 		return t
 	}
+	if owner := modelProvider(model); owner != "" && owner != provider {
+		return nil
+	}
 	return questionTypes[provider]
+}
+
+// modelProvider returns the provider that questionTypes lists model under,
+// such as "cloudflare" for clairic, or "" when it lists the model under
+// none.
+func modelProvider(model string) string {
+	for key := range questionTypes {
+		if p, m, ok := strings.Cut(key, " "); ok && m == model {
+			return p
+		}
+	}
+	return ""
 }
 
 // answersAll reports whether a provider's model answers every type.
@@ -74,8 +90,12 @@ func valueModel(s *template.Template, provider string) string {
 }
 
 // valueProvider returns the first provider with credentials set that
-// answers every question type in s, or "" when there is none.
+// answers every question type in s, or "" when there is none. A model of
+// one provider, such as clairic, always selects that provider.
 func valueProvider(s *template.Template, model string) string {
+	if p := modelProvider(model); p != "" {
+		return p
+	}
 	for _, p := range valueProviders {
 		m := cmpOr(model, valueModel(s, p.provider))
 		if _, err := credentials(p.provider, false); err != nil {
@@ -137,6 +157,10 @@ func checkTypes(s *template.Template, provider, model string, chosen bool) error
 		}
 		b.WriteString("To check your data first without a key, add --dry-run.")
 		return e.Hint(b.String())
+	}
+	if owner := modelProvider(model); owner != "" && owner != provider {
+		return cli.Errorf("%s is a model of %s, not %s", clean(model), providerNames[owner], providerNames[provider]).
+			Hint(fmt.Sprintf("Run it with --provider %s --model %s", owner, clean(model)))
 	}
 	have := typesOf(provider, model)
 	var e *cli.CommandError

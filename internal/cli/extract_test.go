@@ -392,6 +392,20 @@ func TestValueProviderChoice(t *testing.T) {
 		// A judgment template chooses as before.
 		out := h.run("", "run", "sentiment", "invoice.txt")
 		contains(t, out.stderr, "· typesafe jev-latest")
+		// --model clairic means Cloudflare, even with a Liquid key set.
+		for _, m := range []string{"clairic", "clairic-flash"} {
+			out = h.run("", "run", "fields", "invoice.txt", "--model", m)
+			if out.code != 0 {
+				t.Fatalf("%s: exit %d: %s", m, out.code, out.stderr)
+			}
+			contains(t, out.stderr, "· cloudflare "+m)
+		}
+		// Liquid has no Clairic model, and borrows none of its types.
+		out = h.run("", "run", "fields", "invoice.txt", "--provider", "liquid", "--model", "clairic")
+		if out.code != 1 {
+			t.Fatalf("exit %d", out.code)
+		}
+		contains(t, out.stderr, "clairic is a model of Cloudflare, not Liquid", "Run it with --provider cloudflare --model clairic")
 	})
 }
 
