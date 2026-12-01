@@ -122,7 +122,8 @@ so it runs with validation off too. For each answer with a span:
 2. **No span.** If the provider gave none, the position is "not given".
 3. **String state.** Convert `[start, end)` from code points to byte
    offsets in the state string. Checked when `state[s:e]` equals the
-   quoted text.
+   quoted text. Else, checked at the quoted text's occurrence nearest the
+   vendor's start offset. Else failed.
 4. **Object or array state.** Find the string at `path` in the state
    Decide sent (decoded from its marshaled JSON, so structs and maps
    work). Then:
@@ -130,13 +131,16 @@ so it runs with validation off too. For each answer with a span:
      escaping, find the leaf's opening quote, and map the vendor offset to
      an offset in the leaf's decoded value. Checked when the substring
      equals the quoted text.
-   - Else, checked when the quoted text occurs exactly once in the leaf,
-     at that occurrence.
+   - Else, checked at the quoted text's occurrence in the leaf nearest
+     the vendor's offset, mapped through decide's rendering. When the
+     vendor renders differently, as Python's `json.dumps` escapes
+     non-ASCII, a text that occurs more than once may land on another
+     occurrence.
    - Else failed. A `path` naming a number or boolean is failed.
 5. A failed position keeps `Path` and has `Start` and `End` 0.
 
 The spike (step 1) decides whether the rendering mapping in 4 is worth
-keeping, or whether the unique-occurrence rule alone is enough.
+keeping. It did not run in the first PR and is a follow-up.
 
 ## Providers
 
@@ -166,13 +170,23 @@ keeping, or whether the unique-occurrence rule alone is enough.
 - A capability table beside the media one lists the question types each
   provider and model answers. It drives provider choice (PRD R-12), the
   UC-3 error, and the docs.
+- A template with any value type sends a file's text, or a part's, as a
+  string state, as decide already does for Clairic. Positions then count
+  in the text alone, not in Liquid's undocumented rendering. Records go
+  as objects. On Clairic, a record goes as decide's indented JSON, and
+  its positions are "not given".
+- `--model clairic` and `clairic-flash` select Cloudflare even when
+  `LIQUID_API_KEY` is set. A model the table lists under one provider
+  takes none of another provider's types.
 - `combine` keeps value answers as raw JSON instead of decoding them into
   the judgment struct: the part with the highest Found wins, and `Spans`
   joins passages in file order. Positions are shifted by the part's
   start offset, which the splitter already knows.
 - The item JSON gains `positions`: per question, `{state, start, end,
-  line}` for a value, or a list for passages, in file byte offsets. Runs
-  store it, so `runs view` and flags read it without the request.
+  line}` for a value, or a list for passages, in file byte offsets. A
+  CRLF file's offsets count its `\r` bytes, from the line breaks each
+  item's origin records. Runs store it, so `runs view` and flags read it
+  without the request.
 - Flag conditions: `missing`, `found < N%`, `unreadable`, `unchecked`,
   and comparisons on a number value. `judge` in `render.go` learns the
   new answers.
@@ -185,10 +199,10 @@ The steps are commits in one pull request.
 0. **PRD and this spec.** Then a PRD review.
 1. **Spike: positions on real responses.** `spikes/extraction-spans`:
    record Liquid and Clairic responses for non-ASCII strings, object
-   states (including a number field), missing and unreadable values, long
-   states, and a PDF on Clairic, and check the source rule against them.
-   Needs a Liquid key and a Workers AI token. The recordings become
-   `decidetest` fixtures.
+   states (including a number field), missing and unreadable values, and
+   long states, and check the source rule against them. Needs a Liquid
+   key and a Workers AI token. The recordings become `decidetest`
+   fixtures. Not run in the first PR; a follow-up.
 2. **Root types and the source rule.** Question and answer types,
    decoding, `Missing`, positions, `decidetest` fixtures, and `Example`
    tests.
@@ -201,8 +215,9 @@ The steps are commits in one pull request.
 
 ## Risks
 
-- Liquid's rendering rules are undocumented; object-state positions may
-  check only by unique occurrence.
+- Liquid's rendering rules are undocumented. Files avoid them as string
+  states; record positions may land on the nearest occurrence, not the
+  vendor's.
 - Clairic's span unit, `state_text`, and truncation are undefined or
   contradictory; the spike decides how much Decide trusts its spans.
 - The TypeSafe SDKs drop Liquid's new answer types. Decide decodes answers

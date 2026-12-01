@@ -180,7 +180,7 @@ decide picks Liquid: it is the only provider that answers the template's
 judgment and value questions in one request. One line per invoice shows
 whether it is an invoice and each value with Found and its line, such as
 `INV-2291  99%  line 3`. An invoice with no total is flagged `missing`.
-`--fail-on flagged` exits 1 in CI. `--details` shows the quoted text when
+`--fail-on flagged` exits 2 in CI. `--details` shows the quoted text when
 it differs from the value.
 
 ### UC-3: The provider cannot answer extraction
@@ -217,18 +217,18 @@ with `Path` `/customer/phone`, counted in that string's value, so
 
 ### UC-7: Text values on Clairic
 
-A user runs their own template of `Text` and `Number` questions with
-`--provider cloudflare --model clairic`. Text values have checked
+A user runs their own template of `Text` and `Number` questions only
+with `--model clairic`, which always means Cloudflare. Text values have checked
 positions. Number values come back with Found and no position, and the
 table says `no position` instead of a line. `--details` shows the number
 of passes Clairic billed.
 
-### UC-8: A PDF on Clairic
+### UC-8: An image on Clairic
 
-The user names an invoice PDF and runs the template from UC-7. Values
-come back with Found. No position is checked, because decide holds no
-text to check it against, and the table says `positions are not checked
-for PDF input` once.
+The user names a scanned invoice image and runs the template from UC-7.
+Values come back with Found. No position is checked, because decide
+holds no text to check it against. Before the run, decide says once
+`Positions are not checked for image input.`
 
 ## Requirements
 
@@ -252,9 +252,13 @@ for PDF input` once.
 - R-6: A position is checked only when the quoted text equals the state
   there. For a string state, a position is byte offsets into that string.
   For an object or array state, it is a `Path` and byte offsets into the
-  string at that path. decide converts vendor positions to these.
+  string at that path. decide converts vendor positions to these. When
+  the vendor's offsets hold other text, decide takes the occurrence of
+  the quoted text nearest to them. A position fails only when the text
+  does not occur.
 - R-7: A position is in one of three states: checked; failed the check;
-  or not given, because the provider gave none or the input was media. A
+  or not given, because the provider gave none, the input was media, or
+  the state was a record that Clairic read as decide's JSON. A
   position that failed keeps its quoted text and has no offsets. Neither
   state fails the answer.
 - R-8: decide checks positions whenever it decodes a response together
@@ -277,9 +281,12 @@ for PDF input` once.
 
 - R-12: `template.json` accepts the new types. For a template with any
   of them, the provider is `--provider`, then `DECIDE_PROVIDER`, then the
-  first provider with a key set that answers every question type in it,
-  in the order Liquid, Cloudflare. With no such key, decide stops with
-  the UC-3 error. Templates without them choose as today.
+  first provider with a key set that answers every question type in it:
+  Liquid, then Cloudflare's Clairic when every question reads a value.
+  `--model clairic` or `clairic-flash` always means Cloudflare. With no
+  such key, decide stops with the UC-3 error. Templates without them
+  choose as today. Such a template sends a file's text as a string
+  state, so positions count in the text alone. Records go as objects.
 - R-13: decide writes each position's state, its offsets in the file, and
   its line beside the answers in its own item JSON (runs, `--json`), not
   inside the provider's answer, which stays as received.
@@ -319,6 +326,8 @@ These wait on a user who needs them. Each is a roadmap item.
 - Splitting a mixed request across calls or models.
 - OpenRouter's extractions endpoint (roadmap: Gateways).
 - Grading extraction in `decide eval`. It waits for eval itself.
+- PDFs on Clairic. Clairic takes up to four PDFs, but the Cloudflare
+  transport sends images only. A follow-up adds them.
 
 ## Decisions
 
@@ -337,8 +346,15 @@ These wait on a user who needs them. Each is a roadmap item.
 - **Object-state positions are relative to the string at `Path`.** The
   vendor's position counts a rendering whose rules are not documented; a
   position in the user's own value can be checked and used without it.
-  Rejected: positions into a rendering decide would have to reproduce
-  byte for byte.
+  When decide's rendering does not match the vendor's, it takes the
+  quoted text's occurrence nearest the vendor's offset. Rejected:
+  positions into a rendering decide would have to reproduce byte for
+  byte.
+- **The CLI sends a file's text as a string.** Positions in a string
+  state are plain code points, so they need no rendering. The template's
+  judgment questions no longer see the file's path. Rejected: an object
+  state with `path` and `content`, whose positions depend on Liquid's
+  rendering.
 - **A failed check drops the offsets, not the answer.** The value may be
   right when the position is not. Templates can flag `unchecked`.
   Rejected: failing the answer.
@@ -359,32 +375,38 @@ These wait on a user who needs them. Each is a roadmap item.
 ## Success
 
 - A Go program and `decide run invoice-fields` read five values from the
-  demo invoices on Liquid, with every present value's position checked,
-  from recorded responses in CI.
+  demo invoices on Liquid, with every present value's position checked.
+  In this PR, CI checks this against a fake Liquid server, not recorded
+  responses.
 - On Clairic, every present text value's position is checked, and number
   and date values show `no position`.
 - Positions on non-ASCII and object states check on both vendors in a
-  recorded spike, or the spike's result changes R-6 before the root types
-  merge.
+  recorded spike. The spike did not run in this PR. It is a follow-up
+  (see the [roadmap](../roadmap.md#extraction)), and its result may
+  change R-6.
 - No table or flag shows a missing value as present, or an unreadable
   value as missing.
 
 ## Risks and open questions
 
-- **Liquid's rendering of object states is undocumented.** If its
-  positions cannot be mapped to the string at `Path`, object-state
-  positions fail the check. The spike settles it, and records a value in
-  a number field, which has no string to point into. It needs a Liquid
-  key.
+- **The spike did not run in this PR.** It needs a Liquid key and a
+  Workers AI token. It is a follow-up, so the source rule has not been
+  checked against real responses.
+- **Liquid's rendering of object states is undocumented.** The CLI
+  avoids it for files by sending text as a string. For records, decide
+  maps offsets through its own rendering, then takes the nearest
+  occurrence. When the text occurs more than once, that can be the wrong
+  occurrence. The spike settles it, and records a value in a number
+  field, which has no string to point into.
 - **Clairic's span unit and `state_text` are undefined, and its docs
-  contradict themselves on truncation.** The spike records non-ASCII,
-  long, and PDF requests with `return_state_text`. It needs a Workers AI
-  token.
+  contradict themselves on truncation.** The spike records non-ASCII and
+  long requests with `return_state_text`.
 - **Vendor shapes are weeks old.** Clairic is in preview. Translators stay
   thin and are tested against recorded responses.
 - **The default provider, TypeSafe, answers no extraction.** A first-time
   user without a Liquid key gets the UC-3 error on `invoice-fields`. The
   hint names the key to set.
 - **`invoice-fields` takes text.** any-input lets a user name a PDF, but
-  Liquid does not read PDFs, so a PDF invoice needs Clairic and a
-  value-only template (UC-8).
+  Liquid does not read PDFs, and the Cloudflare transport does not send
+  them to Clairic yet. A scanned image runs on Clairic with a value-only
+  template (UC-8).

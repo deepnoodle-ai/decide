@@ -115,6 +115,10 @@ position. See the [PRD](prds/extraction.md) and the
 
 - [ ] **Spike: spans on real responses.** Record Liquid and Clairic
       answers on non-ASCII and object states, and check the source rule.
+      It did not run in the first PR, so positions are checked only
+      against fakes. The CLI sends files as string states and takes the
+      nearest occurrence when offsets miss; the spike says whether
+      records need more.
 - [x] **Root types.** `Text`, `Number`, `Date`, and `Spans` questions,
       and positions checked against the state.
 - [x] **Liquid.** `backend.Liquid` and `--provider liquid`, with `d1.2`.
@@ -125,7 +129,7 @@ position. See the [PRD](prds/extraction.md) and the
       is written; record it with `LIQUID_API_KEY` set, then show it in the
       recipe.
 - [ ] **PDFs on Clairic.** Clairic takes up to four PDFs; the Cloudflare
-      transport sends images only.
+      transport sends images only. The PRD moved this use case here.
 - [ ] **Later, when a user needs them.** `Estimate` (a number with a
       range), `Box` on Liquid and Jev (after #106), and a Perplexity
       backend for `locate`.
