@@ -12,7 +12,8 @@
 // a real model would answer. A question with no canned answer gets: Noul
 // 0.5; Choice a uniform distribution with the first option chosen; Score a
 // uniform distribution with score (n-1)/2 and the legend taken from the
-// question. Unknown question types get a RawAnswer carrying only the type.
+// question; Text, Number, and Date a missing value (found 0); Spans no
+// passages. Unknown question types get a RawAnswer carrying only the type.
 //
 // The package imports testing only for the testing.TB helpers (NewServer,
 // Client, ReadFile). Importing it from a main package, for example to run
@@ -398,7 +399,8 @@ func (s *Server) systemOne(w http.ResponseWriter, req *decide.Request, decodeErr
 
 // defaultResponse answers every question with a canned answer if set, else
 // a deterministic default: Noul 0.5; Choice uniform with the first option
-// chosen; Score uniform with score (n-1)/2. Unknown question types get a
+// chosen; Score uniform with score (n-1)/2; the extraction types
+// MissingAnswer. Unknown question types get a
 // *decide.RawAnswer carrying only "type".
 //
 // Usage is a stand-in: input tokens are the body length divided by 4 and
@@ -450,6 +452,8 @@ func defaultAnswer(q decide.Question) decide.Answer {
 		a := ScoreAnswer(q.Criteria, ps...)
 		a.Score = float64(n-1) / 2 // exact, rather than a float sum
 		return a
+	case *decide.TextQuestion, *decide.NumberQuestion, *decide.DateQuestion, *decide.SpansQuestion:
+		return MissingAnswer(q)
 	}
 	b, _ := json.Marshal(map[string]string{"type": q.QuestionType()})
 	return &decide.RawAnswer{Type: q.QuestionType(), JSON: b}

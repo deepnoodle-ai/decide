@@ -1,0 +1,17 @@
+{
+  "model": "d1.2",
+  "answers": {
+    "payee": {"type": "text", "text": "ACME SA", "span": [0, 7], "found": 0.986},
+    "total": {
+      "type": "number",
+      "number": 1234.5,
+      "unit": "EUR",
+      "text": "1 234,50 EUR",
+      "span": [36, 48],
+      "found": 1
+    },
+    "due": {"type": "date", "date": "2026-04-03", "text": "03/04/2026", "span": [60, 70], "found": 1},
+    "vat": {"type": "number", "number": null, "unit": null, "text": null, "span": null, "found": 0}
+  },
+  "usage": {"input_tokens": 0, "output_tokens": 0}
+}

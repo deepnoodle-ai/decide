@@ -213,6 +213,10 @@ var (
 		typeNoul:   func() Answer { return &NoulAnswer{} },
 		typeChoice: func() Answer { return &ChoiceAnswer{} },
 		typeScore:  func() Answer { return &ScoreAnswer{} },
+		typeText:   func() Answer { return &TextAnswer{} },
+		typeNumber: func() Answer { return &NumberAnswer{} },
+		typeDate:   func() Answer { return &DateAnswer{} },
+		typeSpans:  func() Answer { return &SpansAnswer{} },
 	}
 )
 

@@ -216,6 +216,25 @@ func validateQuestion(k string, q Question) error {
 				return err
 			}
 		}
+	case *TextQuestion:
+		if err := checkBytes(where("instructions"), q.Instructions); err != nil {
+			return err
+		}
+	case *NumberQuestion:
+		if err := checkBytes(where("instructions"), q.Instructions); err != nil {
+			return err
+		}
+	case *DateQuestion:
+		if err := checkBytes(where("instructions"), q.Instructions); err != nil {
+			return err
+		}
+	case *SpansQuestion:
+		if err := checkBytes(where("instructions"), q.Instructions); err != nil {
+			return err
+		}
+		if !validMax(q.Max) {
+			return invalidRequest(fmt.Sprintf("spans question %q has max %d; it must be 1 to %d", k, q.Max, maxSpansLimit))
+		}
 	}
 	// Encoding catches empty and repeated option keys, Extra collisions,
 	// and malformed raw questions, with the same rules the wire uses.
@@ -236,6 +255,14 @@ func isNilQuestion(q Question) bool {
 	case *ScoreQuestion:
 		return q == nil
 	case *RawQuestion:
+		return q == nil
+	case *TextQuestion:
+		return q == nil
+	case *NumberQuestion:
+		return q == nil
+	case *DateQuestion:
+		return q == nil
+	case *SpansQuestion:
 		return q == nil
 	}
 	return false
@@ -522,6 +549,9 @@ func (r *Response) UnmarshalJSON(data []byte) error {
 // is not a JSON object or "answers" is not an object; a bad answer never
 // fails the whole response.
 //
+// With a request, positions in the answers (see [Position]) are checked
+// against req.State, whether or not the answers are later validated.
+//
 // Decoding is lenient: unknown top-level members go to Extra, a missing
 // "answers" becomes an empty map, and a missing "usage" leaves zeros. If
 // "model" or "usage" has the wrong JSON type, the field is left zero and its
@@ -578,6 +608,7 @@ func DecodeResponse(data []byte, req *Request) (*Response, error) {
 			keepRaw("usage", raw)
 		}
 	}
+	checkPositions(req, r)
 	return r, nil
 }
 

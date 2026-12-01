@@ -418,6 +418,14 @@ func DecodeQuestion(data []byte) (Question, error) {
 		q = &ChoiceQuestion{}
 	case typeScore:
 		q = &ScoreQuestion{}
+	case typeText:
+		q = &TextQuestion{}
+	case typeNumber:
+		q = &NumberQuestion{}
+	case typeDate:
+		q = &DateQuestion{}
+	case typeSpans:
+		q = &SpansQuestion{}
 	default:
 		q = &RawQuestion{}
 	}
