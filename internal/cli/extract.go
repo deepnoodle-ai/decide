@@ -185,14 +185,14 @@ func checkTypes(s *template.Template, provider, model string, chosen bool) error
 
 // mediaNote says once, before a run of a template that reads values, that
 // positions in media files are not checked, since decide holds no text to
-// check them against.
-func mediaNote(s *template.Template, t *tally) string {
+// check them against. It names only the kinds the provider takes.
+func mediaNote(s *template.Template, t *tally, provider string) string {
 	if !s.ReadsValues() {
 		return ""
 	}
 	var kinds []string
 	for _, u := range []struct{ unit, name string }{{source.UnitPDF, "PDF"}, {source.UnitImage, "image"}, {source.UnitAudio, "audio"}, {source.UnitVideo, "video"}} {
-		if t.units[u.unit] > 0 {
+		if t.units[u.unit] > 0 && slices.Contains(mediaProviders[template.Input(u.unit)], provider) {
 			kinds = append(kinds, u.name)
 		}
 	}

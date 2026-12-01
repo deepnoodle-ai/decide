@@ -23,6 +23,7 @@ import (
 	"github.com/deepnoodle-ai/decide/decidetest"
 	"github.com/deepnoodle-ai/decide/internal/runs"
 	"github.com/deepnoodle-ai/decide/internal/source"
+	"github.com/deepnoodle-ai/decide/internal/template"
 )
 
 // fakeValue is a value a fake provider reads: the text as written, and
@@ -748,5 +749,22 @@ func TestValuesOnClairic(t *testing.T) {
 	}
 	if p := rec.Positions["number"].Value; p == nil || p.State != runs.None || p.Start != nil {
 		t.Fatalf("record position %+v, want none", p)
+	}
+}
+
+// The note about media names only the kinds the provider takes: Clairic
+// reads images, and the Cloudflare transport rejects PDFs.
+func TestMediaNoteNamesKindsTheProviderTakes(t *testing.T) {
+	s, err := template.LoadBuiltin("invoice-fields")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := newTally()
+	found.units[source.UnitPDF], found.units[source.UnitImage] = 1, 1
+	if got := mediaNote(s, found, "cloudflare"); got != "Positions are not checked for image input." {
+		t.Errorf("cloudflare: %q", got)
+	}
+	if got := mediaNote(s, found, "liquid"); got != "" {
+		t.Errorf("liquid: %q", got)
 	}
 }

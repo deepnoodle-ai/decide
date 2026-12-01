@@ -241,7 +241,7 @@ func (a *App) run(c *cli.Context) error {
 	if hint := eachHint(found, c.String("each") != "", s.Each, paths); hint != "" {
 		fmt.Fprintln(c.Stderr(), dim(hint))
 	}
-	if note := mediaNote(s, found); note != "" {
+	if note := mediaNote(s, found, provider); note != "" {
 		fmt.Fprintln(c.Stderr(), dim(note))
 	}
 	fmt.Fprintln(c.Stderr())
