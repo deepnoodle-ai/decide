@@ -85,6 +85,22 @@ func TestLiquidValueAnswers(t *testing.T) {
 	}
 }
 
+// A passage under 50% Found is not in the state, so decoding drops it, as
+// a missing value has no value.
+func TestSpansDropPassagesUnderHalf(t *testing.T) {
+	state := "Call Rachel or Sam."
+	req := decide.NewRequest(state)
+	decide.Ask(req, "names", decide.Spans("Every name."))
+	body := `{"answers":{"names":{"type":"spans","spans":[
+		{"text":"Rachel","span":[5,11],"found":0.9},
+		{"text":"Sam","span":[15,18],"found":0.1}]}}}`
+	resp := decodeWith(t, req, []byte(body))
+	a := resp.Answers["names"].(*decide.SpansAnswer)
+	if len(a.Passages) != 1 || a.Passages[0].Text != "Rachel" || !a.Passages[0].Position.Checked() {
+		t.Fatalf("passages = %+v, want only Rachel", a.Passages)
+	}
+}
+
 func TestLiquidSpansAnswer(t *testing.T) {
 	state := "Patient Rachel Kim (DOB 1984-02-11) called from 415-555-0142 about her refill. Email: rkim@example.com."
 	req := decide.NewRequest(state)

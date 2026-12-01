@@ -44,7 +44,8 @@ type DateAnswer struct {
 }
 
 // SpansAnswer is the answer to a SpansQuestion: the passages found, in the
-// order the provider returned them. Members such as "count" and
+// order the provider returned them. A passage whose Found is under 0.5 is
+// not in the state, so decoding drops it. Members such as "count" and
 // "presence" stay in Extra.
 type SpansAnswer struct {
 	Passages []Passage
@@ -158,6 +159,9 @@ func (a *SpansAnswer) UnmarshalJSON(data []byte) error {
 		p.Found, p.src, p.Extra, err = decodeValue(raw, map[string]any{"text": &p.Text})
 		if err != nil {
 			return fmt.Errorf("decide: spans answer: passage %d: %w", i, err)
+		}
+		if isMissing(p.Found) {
+			continue // not in the state, as a missing value
 		}
 		v.Passages = append(v.Passages, p)
 	}

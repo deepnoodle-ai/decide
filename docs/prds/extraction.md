@@ -241,7 +241,8 @@ holds no text to check it against. Before the run, decide says once
   `Ask`, `Eval`, and decoding work unchanged.
 - R-3: A value is missing when Found is under 0.5. It then has a nil
   value and no position on every provider. A vendor's span or guess for a
-  missing value stays in `Extra`.
+  missing value stays in `Extra`. A passage whose Found is under 0.5 is
+  dropped, so a spans answer holds only passages that are in the state.
 - R-4: A value that is not missing but has a null value is unreadable. It
   keeps the text as written and its position.
 - R-5: Found is set only from a probability that the value is present:

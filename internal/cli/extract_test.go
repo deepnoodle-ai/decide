@@ -752,6 +752,38 @@ func TestValuesOnClairic(t *testing.T) {
 	}
 }
 
+// A Clairic list item whose p_null is 0.9 is not a passage, so the CLI
+// says none were found.
+func TestSpansUnderHalfAreNotFoundOnClairic(t *testing.T) {
+	clearProviderEnv(t)
+	t.Setenv("DECIDE_HOME", t.TempDir())
+	t.Chdir(t.TempDir())
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		answers := map[string]any{
+			"fees": map[string]any{"type": "list", "value": []string{"Late fee"}, "spans": [][]int{{0, 8}}, "p_nulls": []float64{0.9}},
+		}
+		result := map[string]any{"model": "clairic", "answers": answers, "usage": map[string]any{"input_tokens": 10, "output_tokens": 0, "passes": 1}}
+		json.NewEncoder(w).Encode(map[string]any{"success": true, "errors": []any{}, "messages": []any{}, "result": result})
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("CLOUDFLARE_AUTH_TOKEN", "cf-token")
+	t.Setenv("CLOUDFLARE_ACCOUNT_ID", "acct")
+	t.Setenv("CLOUDFLARE_BASE_URL", srv.URL)
+	os.MkdirAll(".decide/templates/fees", 0o755)
+	os.WriteFile(".decide/templates/fees/template.json", []byte(`{"name":"fees","description":"d","each":"file","questions":{
+		"fees": {"type":"spans","instructions":"Every fee"}}}`), 0o644)
+	os.WriteFile("bill.txt", []byte("Late fee waived.\n"), 0o644)
+
+	out := runReal("run", "fees", "bill.txt", "--provider", "cloudflare", "--model", "clairic", "--details")
+	if out.code != 0 {
+		t.Fatalf("exit %d: %s", out.code, out.stderr)
+	}
+	contains(t, out.stdout, "fees  none found")
+	if strings.Contains(out.stdout, "Late fee") || strings.Contains(out.stdout, "passage") {
+		t.Fatalf("output shows a passage under 50%%:\n%s", out.stdout)
+	}
+}
+
 // The note about media names only the kinds the provider takes: Clairic
 // reads images, and the Cloudflare transport rejects PDFs.
 func TestMediaNoteNamesKindsTheProviderTakes(t *testing.T) {

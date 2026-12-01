@@ -95,6 +95,7 @@ type DateAnswer struct {
     Extra     map[string]json.RawMessage
 }
 
+// Passages under 0.5 Found are dropped when decoding.
 type SpansAnswer struct {
     Passages []Passage
     AtLeast  bool // every slot was used; there may be more
