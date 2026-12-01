@@ -1,0 +1,37 @@
+{
+  "name": "invoice-fields",
+  "description": "Read the invoice number, seller, total, currency, and due date from each invoice.",
+  "input": "text",
+  "each": "file",
+  "questions": {
+    "invoice": {
+      "type": "noul",
+      "instructions": "Is this text an invoice or a bill asking for payment?"
+    },
+    "number": {
+      "type": "text",
+      "instructions": "The invoice number, as written"
+    },
+    "seller": {
+      "type": "text",
+      "instructions": "The name of the company or person who sent the invoice and is to be paid"
+    },
+    "total": {
+      "type": "number",
+      "instructions": "The total amount due, including tax"
+    },
+    "currency": {
+      "type": "text",
+      "instructions": "The currency of the total, as written, such as EUR, USD, or $"
+    },
+    "due": {
+      "type": "date",
+      "instructions": "The date payment is due"
+    }
+  },
+  "flags": {
+    "invoice": "no",
+    "total": "missing",
+    "due": "missing"
+  }
+}

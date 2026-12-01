@@ -30,7 +30,7 @@ func files(req *decide.Request) []media.File {
 	return out
 }
 
-// CheckMedia reports whether Clef takes req's files: at most four PNG,
+// CheckMedia reports whether Clef or Clairic takes req's files: at most four PNG,
 // JPEG, or WebP images as bytes, 4 MiB and 16 megapixels each, 8 MiB in
 // all, in a request of at most 13 MiB. A file it cannot take returns an
 // error wrapping errors.ErrUnsupported. It reads image headers only.
@@ -41,10 +41,17 @@ func (t *Transport) CheckMedia(req *decide.Request) error {
 	return limits.Check(files(req))
 }
 
-// encodeBody writes the Workers AI body: decide's native JSON, then the
-// images. Each image's base64 is written once, straight into the body.
+// encodeBody writes the Workers AI body: decide's native JSON, or Clairic's
+// fields, then the images. Each image's base64 is written once, straight
+// into the body.
 func encodeBody(req *decide.Request) ([]byte, error) {
-	native, err := req.MarshalJSON() // writes no media
+	var native []byte
+	var err error
+	if isClairic(req.Model) {
+		native, err = clairicJSON(req) // writes no media
+	} else {
+		native, err = req.MarshalJSON() // writes no media
+	}
 	if err != nil {
 		return nil, err
 	}

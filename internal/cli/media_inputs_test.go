@@ -217,7 +217,7 @@ func TestMediaHelpText(t *testing.T) {
 	out := h.run("", "templates", "new", "--help")
 	contains(t, out.stdout, "(text, image, audio, video, or pdf)")
 	out = h.run("", "run", "--help")
-	contains(t, out.stdout, "for a media template, the first provider for its kind with a key set",
+	contains(t, out.stdout, "for a media template or one that reads values, the first provider that answers it with a key set",
 		"A text template also takes an image, audio, video, or PDF file that you\nname")
 	lacks(t, out.stdout, "cloudflare for images")
 	out = h.run("", "templates", "show", "invoice-check")

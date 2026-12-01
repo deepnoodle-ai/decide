@@ -32,6 +32,8 @@ func address(provider string) string {
 	switch provider {
 	case "cloudflare":
 		return strings.TrimSpace(os.Getenv("CLOUDFLARE_ACCOUNT_ID")) + " " + base("CLOUDFLARE_BASE_URL")
+	case "liquid":
+		return base("LIQUID_BASE_URL")
 	case "openai":
 		return base("OPENAI_BASE_URL")
 	case "gemini":

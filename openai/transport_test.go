@@ -148,6 +148,8 @@ func TestRejectsRequestsTheAPICannotTake(t *testing.T) {
 	}
 	oneOption := decide.NewRequest("hello")
 	decide.Ask(oneOption, "c", decide.Choice("Which?", decide.Option("only")))
+	extract := decide.NewRequest("hello")
+	extract.Questions["name"] = &decide.RawQuestion{Type: "text", JSON: json.RawMessage(`{"type":"text","instructions":"Name?"}`)}
 	video := decide.NewRequest("hello", decide.WithMedia(decide.Media{MIMEType: "video/mp4", URL: "https://example.com/clip.mp4"}))
 	decide.Ask(video, "a", decide.Noul("A?"))
 	for name, tc := range map[string]struct {
@@ -157,10 +159,14 @@ func TestRejectsRequestsTheAPICannotTake(t *testing.T) {
 		"201 questions": {many, decide.ErrInvalidRequest},
 		"one option":    {oneOption, decide.ErrInvalidRequest},
 		"videos":        {video, errors.ErrUnsupported},
+		"text question": {extract, errors.ErrUnsupported},
 	} {
 		if _, err := client.SystemOne(context.Background(), tc.req); !errors.Is(err, tc.want) {
 			t.Errorf("%s: got %v, want %v", name, err, tc.want)
 		}
+	}
+	if _, err := client.SystemOne(context.Background(), extract); err == nil || !strings.Contains(err.Error(), `"text" questions (questions["name"])`) {
+		t.Errorf("unsupported type not named: %v", err)
 	}
 	if calls.Load() != 0 {
 		t.Fatalf("%d invalid requests were sent", calls.Load())

@@ -6,6 +6,14 @@ may change the library API and the CLI.
 
 ## [Unreleased]
 
+### Added
+
+- **Read values, not only judgments.** `Text`, `Number`, `Date`, and
+  `Spans` questions, in Go and in `template.json`, return each value with
+  its probability and a checked position, on Liquid (`--provider liquid`)
+  or Cloudflare's Clairic (`--model clairic`). The new `invoice-fields`
+  template shows each value with its line and flags a missing total.
+
 ### Fixed
 
 - **The plugin's command check works on Team and Enterprise accounts.**

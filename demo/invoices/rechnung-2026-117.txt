@@ -1,0 +1,16 @@
+Von: buchhaltung@müller-büro.example
+Betreff: Rechnung Nr. 2026-117
+
+Rechnungsnummer: 2026-117
+Rechnungssteller: Müller & Söhne Bürobedarf GmbH, Königstraße 5, München
+
+Leistungen im Oktober:
+
+  Schreibtischstühle, 4 Stück        1.036,00 €
+  Lieferung und Montage                 0,00 €
+
+Nettobetrag: 1.036,00 €
+MwSt. 19 %: 196,84 €
+Gesamtbetrag: 1.232,84 €
+
+Zahlbar bis zum 03.12.2026 ohne Abzug.

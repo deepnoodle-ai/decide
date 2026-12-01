@@ -93,7 +93,11 @@ func Confidence(probs []float64) float64 {
 // Testdata holds example payloads: api_score_request.json and
 // api_score_response.json are verbatim from https://docs.typesafe.ai/api;
 // api_noul_response.json, api_choice_response.json, error_422.json, and
-// error_auth.json follow the documented shapes.
+// error_auth.json follow the documented shapes. liquid_values_response.json
+// and liquid_spans_response.json hold the answers of Liquid's d1.2 "Typed
+// Answers" examples (https://docs.liquid.ai/lfm/models/d1), wrapped in a
+// response with zero usage. The docs shorten "presence" with "..."; here
+// it holds only the four slots kept.
 //
 //go:embed testdata
 var Testdata embed.FS

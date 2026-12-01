@@ -1,0 +1,18 @@
+{
+  "model": "d1.2",
+  "answers": {
+    "pii": {
+      "type": "spans",
+      "spans": [
+        {"text": "Rachel Kim", "span": [8, 18], "found": 0.997},
+        {"text": "1984-02-11", "span": [24, 34], "found": 0.953},
+        {"text": "415-555-0142", "span": [48, 60], "found": 0.926},
+        {"text": "rkim@example.com", "span": [86, 102], "found": 0.813}
+      ],
+      "count": 4,
+      "at_least": false,
+      "presence": [0.997, 0.953, 0.926, 0.813]
+    }
+  },
+  "usage": {"input_tokens": 0, "output_tokens": 0}
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/deepnoodle-ai/decide/internal/runs"
 	"github.com/deepnoodle-ai/decide/internal/template"
 	"github.com/deepnoodle-ai/wonton/color"
+	"github.com/deepnoodle-ai/wonton/humanize"
 )
 
 // Text styles. They print plain text when color is off.
@@ -127,18 +128,16 @@ func (p *printer) item(it item) error {
 		if !ok {
 			continue
 		}
+		if va, ok := decodeValue(raw); ok {
+			p.value(&b, q.Key, va, res.Positions[q.Key])
+			continue
+		}
 		var a answer
 		if err := json.Unmarshal(raw, &a); err != nil {
 			continue
 		}
 		v := p.marks.judge(q.Key, a)
-		gutter := "  "
-		switch v {
-		case flagged:
-			gutter = failed("!") + " "
-		case matched:
-			gutter = good("●") + " "
-		}
+		gutter := gutterOf(v)
 		where := clean(it.where[q.Key])
 		if where != "" {
 			where = "  " + where
@@ -149,9 +148,41 @@ func (p *printer) item(it item) error {
 			p.distribution(&b, a)
 		}
 	}
+	if p.details && res.Passes > 0 {
+		fmt.Fprintf(&b, "  %s\n", dim("Clairic billed "+humanize.PluralWord(res.Passes, "pass", "passes")))
+	}
 	b.WriteByte('\n')
 	_, err := io.WriteString(p.w, b.String())
 	return err
+}
+
+// gutterOf marks a flagged or matched answer at the start of its line.
+func gutterOf(v verdict) string {
+	switch v {
+	case flagged:
+		return failed("!") + " "
+	case matched:
+		return good("●") + " "
+	}
+	return "  "
+}
+
+// value prints one line for a value or passages: the value, its Found,
+// and its line, such as "INV-2291  99%  line 3".
+func (p *printer) value(b *strings.Builder, key string, va valueAnswer, pos runs.Positions) {
+	v := judgeValue(p.marks.flags[key], p.marks.matches[key], va.facts(pos))
+	ans, figure, where := valueParts(va, pos)
+	line := pad(v.style(ans), p.answers)
+	if figure != "" {
+		line += "  " + v.style(figure)
+	}
+	if where != "" {
+		line += "  " + dim(where)
+	}
+	fmt.Fprintf(b, "%s%-*s  %s\n", gutterOf(v), p.width, clean(key), line)
+	if p.details {
+		valueDetails(b, strings.Repeat(" ", p.width+4), va, pos)
+	}
 }
 
 // summary is the one-line form of an answer, styled by its verdict.
@@ -361,13 +392,28 @@ func (m marks) judge(key string, a answer) verdict {
 
 // has reports whether any answer in a result has the verdict v.
 func (m marks) has(res runs.Result, v verdict) bool {
-	for key, raw := range res.Answers {
-		var a answer
-		if json.Unmarshal(raw, &a) == nil && m.judge(key, a) == v {
+	for key := range res.Answers {
+		if got, ok := m.verdictOf(res, key); ok && got == v {
 			return true
 		}
 	}
 	return false
+}
+
+// verdictOf judges a result's answer to the question key, of any type.
+func (m marks) verdictOf(res runs.Result, key string) (verdict, bool) {
+	raw, ok := res.Answers[key]
+	if !ok {
+		return plain, false
+	}
+	if va, ok := decodeValue(raw); ok {
+		return judgeValue(m.flags[key], m.matches[key], va.facts(res.Positions[key])), true
+	}
+	var a answer
+	if json.Unmarshal(raw, &a) != nil {
+		return plain, false
+	}
+	return m.judge(key, a), true
 }
 
 // conditionsOf parses a template's flags or matches. Templates are validated
@@ -397,6 +443,10 @@ func conditionsOf[F interface {
 func flagText(conds []template.Condition) string {
 	parts := make([]string, len(conds))
 	for i, c := range conds {
+		if c.Check != "" {
+			parts[i] = checkText(c)
+			continue
+		}
 		if c.Answer == "" {
 			bound := map[string]string{">=": "%s or higher", ">": "above %s", "<=": "%s or lower", "<": "below %s"}[c.Op]
 			parts[i] = "the score is " + fmt.Sprintf(bound, strconv.FormatFloat(c.Value, 'g', -1, 64))
@@ -406,6 +456,26 @@ func flagText(conds []template.Condition) string {
 		parts[i] = clean(c.Answer) + " is " + fmt.Sprintf(bound, percent(c.Value))
 	}
 	return strings.Join(parts, ", or ")
+}
+
+// checkText describes a condition on a value or passages, like "the value
+// is missing" or "the number is above 10000".
+func checkText(c template.Condition) string {
+	switch c.Check {
+	case template.CheckMissing:
+		return "the value is missing"
+	case template.CheckUnreadable:
+		return "the value is found but unreadable"
+	case template.CheckUnchecked:
+		return "its position does not hold the text"
+	case template.CheckFound:
+		bound := map[string]string{">=": "%s or more", ">": "above %s", "<=": "%s or less", "<": "under %s"}[c.Op]
+		return "found is " + fmt.Sprintf(bound, percent(c.Value))
+	case template.CheckNumber:
+		bound := map[string]string{">=": "%s or more", ">": "above %s", "<=": "%s or less", "<": "below %s"}[c.Op]
+		return "the number is " + fmt.Sprintf(bound, strconv.FormatFloat(c.Value, 'f', -1, 64))
+	}
+	return clean(c.Check)
 }
 
 // trackWidth is the number of cells in a score's track.
@@ -515,9 +585,25 @@ func describe(raw json.RawMessage) string {
 	var q struct {
 		Type     string          `json:"type"`
 		Criteria json.RawMessage `json:"criteria"`
+		Unit     string          `json:"unit"`
+		Max      int             `json:"max"`
 	}
 	json.Unmarshal(raw, &q)
 	switch q.Type {
+	case "text":
+		return "with text read from the item"
+	case "number":
+		if q.Unit != "" {
+			return clean("with a number read from the item, in " + q.Unit)
+		}
+		return "with a number read from the item"
+	case "date":
+		return "with a date read from the item"
+	case "spans":
+		if q.Max > 0 {
+			return fmt.Sprintf("with the passages that match, up to %d", q.Max)
+		}
+		return "with the passages that match"
 	case "noul":
 		return "yes or no"
 	case "choice":

@@ -125,10 +125,12 @@ decide run code-risk src --no-cache
 
 #### `--provider`
 
-Chooses the model's provider for this run: `typesafe`, `cloudflare`,
-`openai`, or `gemini`. decide uses `--provider`, then `DECIDE_PROVIDER`,
+Chooses the model's provider for this run: `typesafe`, `liquid`,
+`cloudflare`, `openai`, or `gemini`. decide uses `--provider`, then `DECIDE_PROVIDER`,
 then `typesafe`, or, for a media template, the first provider for its kind
-with a key set. The files you name never change the provider.
+with a key set. A template that reads values runs on `liquid`, or on
+`cloudflare` with `clairic` when it reads nothing else, whichever has a key
+set first. The files you name never change the provider.
 `DECIDE_PROVIDER` sets it for every run. See [Providers](/reference/providers/).
 
 ```sh
@@ -138,7 +140,7 @@ decide run sentiment notes.txt --provider cloudflare
 #### `--model`, `-m`
 
 Chooses the model by name. The default is each provider's own model:
-`jev-latest` for `typesafe`, `clef` for `cloudflare`, `gpt-6-luna` for
+`jev-latest` for `typesafe`, `d1.2` for `liquid`, `clef` for `cloudflare`, `gpt-6-luna` for
 `openai`, and `gemini-decision-1` for `gemini`.
 
 ```sh
@@ -312,8 +314,11 @@ When decide can't tell whether a key works, it says so. Try a small
 
 #### `--provider`
 
-Checks `typesafe`, `cloudflare`, `openai`, or `gemini`. It reads `DECIDE_PROVIDER`
-too, and defaults to `typesafe`. `DECIDE_MODEL` has no effect here.
+Checks `typesafe`, `liquid`, `cloudflare`, `openai`, or `gemini`. It reads
+`DECIDE_PROVIDER` too, and defaults to `typesafe`. `DECIDE_MODEL` has no
+effect here. TypeSafe and Liquid list their models; the others don't, so
+decide checks the key with a read only request and shows the models it
+knows.
 
 ```sh
 decide models --provider cloudflare
@@ -354,13 +359,15 @@ change them.
 | --- | --- |
 | `TYPESAFE_API_KEY` | the key for Jev, the default provider |
 | `TYPESAFE_BASE_URL` | another service that speaks the Jev API |
+| `LIQUID_API_KEY` | the key for d1.2 by Liquid AI |
+| `LIQUID_BASE_URL` | another address for Liquid's decisions API |
 | `CLOUDFLARE_AUTH_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | the token and account for Clef on Workers AI |
 | `CLOUDFLARE_BASE_URL` | another address for the Workers AI API |
 | `OPENAI_API_KEY` | the key for GPT-6 Luna |
 | `OPENAI_BASE_URL` | another address for OpenAI's API |
 | `GEMINI_API_KEY` | the key for Gemini Decision |
 | `GEMINI_BASE_URL` | another address for the Gemini API |
-| `DECIDE_PROVIDER` | the provider for every run: `typesafe`, `cloudflare`, `openai`, or `gemini` |
+| `DECIDE_PROVIDER` | the provider for every run: `typesafe`, `liquid`, `cloudflare`, `openai`, or `gemini` |
 | `DECIDE_MODEL` | the model for every run |
 | `DECIDE_HOME` | where templates, runs, and the cache live, in place of `~/.decide` |
 | `GITHUB_STEP_SUMMARY` | the file where decide writes its Markdown report in GitHub Actions. GitHub sets it. |

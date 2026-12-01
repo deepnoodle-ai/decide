@@ -30,7 +30,7 @@ func runReal(args ...string) output {
 func clearProviderEnv(t *testing.T) {
 	t.Helper()
 	for _, name := range []string{
-		"TYPESAFE_API_KEY", "TYPESAFE_BASE_URL",
+		"TYPESAFE_API_KEY", "TYPESAFE_BASE_URL", "LIQUID_API_KEY", "LIQUID_BASE_URL",
 		"CLOUDFLARE_AUTH_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_BASE_URL",
 		"OPENAI_API_KEY", "OPENAI_BASE_URL", "GEMINI_API_KEY", "GEMINI_BASE_URL",
 		"DECIDE_PROVIDER", "DECIDE_MODEL",
@@ -133,6 +133,7 @@ func TestModelsMissingKey(t *testing.T) {
 			[]string{"CLOUDFLARE_AUTH_TOKEN", "CLOUDFLARE_ACCOUNT_ID"}},
 		{"openai", nil, []string{"models", "--provider", "openai"}, []string{"OPENAI_API_KEY is not set"}},
 		{"gemini", nil, []string{"models", "--provider", "gemini"}, []string{"GEMINI_API_KEY is not set"}},
+		{"liquid", nil, []string{"models", "--provider", "liquid"}, []string{"LIQUID_API_KEY is not set", "export LIQUID_API_KEY="}},
 		{"provider from the environment", map[string]string{"DECIDE_PROVIDER": "openai"},
 			[]string{"models"}, []string{"OPENAI_API_KEY is not set"}},
 	}
@@ -302,7 +303,7 @@ func TestModelsCloudflareJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out.stdout), &got); err != nil {
 		t.Fatalf("%v: %q", err, out.stdout)
 	}
-	if got.Provider != "cloudflare" || got.Listed || got.Checked != "search models" || got.Default != "clef" || len(got.Models) != 2 || got.Models[0].Name != "clef" {
+	if got.Provider != "cloudflare" || got.Listed || got.Checked != "search models" || got.Default != "clef" || len(got.Models) != 4 || got.Models[0].Name != "clef" || got.Models[2].Name != "clairic" {
 		t.Fatalf("unexpected JSON: %+v", got)
 	}
 }
@@ -824,6 +825,47 @@ func TestModelsGemini(t *testing.T) {
 			lacks(t, out.stdout+out.stderr, "gm-secret")
 			if tc.code == 0 {
 				contains(t, out.stdout, "gemini-decision-1", "(default)", "Gemini does not list Decisions models.")
+			}
+		})
+	}
+}
+
+func TestModelsLiquid(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		body   string
+		code   int
+		want   string
+	}{
+		{200, `{"models":[{"name":"d1.2"},{"name":"d1.2-ultra"}]}`, 0, "liquid  key accepted"},
+		{200, `{"data":[]}`, 1, "the answer was not what liquid sends"},
+		{401, `{"error":{"message":"invalid key"}}`, 1, "The liquid provider rejected LIQUID_API_KEY (status 401)"},
+	} {
+		t.Run(strconv.Itoa(tc.status)+tc.want, func(t *testing.T) {
+			clearProviderEnv(t)
+			t.Setenv("DECIDE_HOME", t.TempDir())
+			var path, auth string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				path, auth = r.URL.Path, r.Header.Get("Authorization")
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			t.Cleanup(srv.Close)
+			t.Setenv("LIQUID_BASE_URL", srv.URL+"/decisions")
+			t.Setenv("LIQUID_API_KEY", "liquid_secret")
+			out := runReal("models", "--provider", "liquid")
+			if out.code != tc.code || path != "/decisions/v1/models" || auth != "Bearer liquid_secret" {
+				t.Fatalf("exit %d path %q auth %q stderr %q", out.code, path, auth, out.stderr)
+			}
+			contains(t, out.stdout+out.stderr, tc.want)
+			lacks(t, out.stdout+out.stderr, "liquid_secret")
+			if tc.code == 0 {
+				contains(t, out.stdout, "d1.2", "(default)", "d1.2-ultra",
+					"decide run sentiment notes.txt --provider liquid --model d1.2", typeSafeChecked)
+			}
+			if tc.status == 401 {
+				contains(t, out.stderr, "Check that LIQUID_API_KEY holds a valid key.", "decide models --provider liquid")
 			}
 		})
 	}

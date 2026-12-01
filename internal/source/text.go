@@ -202,6 +202,7 @@ type piece struct {
 	anchor     string // for a section, its GitHub-style anchor
 	section    string // the headings above it, such as "Install › macOS"
 	text       string
+	skip       int // bytes of the start line before text, for a piece of a long line
 }
 
 func (p piece) lines() string {
@@ -423,8 +424,10 @@ func split(lines []string, start, end int, st structure, budget int) []piece {
 				cur = &segment{i, i, size}
 				continue
 			}
+			skip := 0
 			for _, chunk := range chunks(lines[i-1], budget) {
-				out = append(out, piece{start: i, end: i, section: section(i, i), text: chunk})
+				out = append(out, piece{start: i, end: i, section: section(i, i), text: chunk, skip: skip})
+				skip += len(chunk)
 			}
 		}
 	}

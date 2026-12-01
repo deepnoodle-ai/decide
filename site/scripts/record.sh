@@ -19,7 +19,8 @@
 # theme.json and the release in plugin.json; src/lib/tapes.ts computes the
 # same one. VHS runs in Docker, so every recording has the same fonts.
 #
-# Needs Docker, Go, Node, TYPESAFE_API_KEY, and a Cloudflare login that can
+# Needs Docker, Go, Node, TYPESAFE_API_KEY (and LIQUID_API_KEY for
+# invoice-fields), and a Cloudflare login that can
 # write to the bucket (npx wrangler login, in site/).
 set -eu
 
@@ -98,7 +99,7 @@ for name in $names; do
 		echo 'Show'
 		grep -vE '^(Output|Set) ' "$tape"
 	} > "$work/$name.tape"
-	docker run --rm -e TYPESAFE_API_KEY -e REPO=/repo -w /work \
+	docker run --rm -e TYPESAFE_API_KEY -e LIQUID_API_KEY -e REPO=/repo -w /work \
 		-v "$work:/work" -v "$repo:/repo:ro" -v "$work/bin/decide:/usr/local/bin/decide:ro" \
 		decide-vhs "$name.tape" >"$work/$name.log" 2>&1 || { cat "$work/$name.log" >&2; exit 1; }
 	# Encode with tagged BT.709 color, so browsers draw the background as

@@ -1,0 +1,18 @@
+From: accounts@northwind-print.example
+Subject: Your invoice NW-0042
+
+Hello,
+
+Please find the details of invoice NW-0042 from Northwind Print below.
+
+  Business cards, 500 (2 designs)
+  Flyers, A5, 1000
+  Design time, 3 hours
+
+The amount will follow in a separate message once the design hours are
+confirmed.
+
+Payment is due on 2026-12-15.
+
+Thanks,
+Northwind Print

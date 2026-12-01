@@ -112,6 +112,18 @@ func plainAnswer(a answer, note bool) string {
 	return clean(a.Type)
 }
 
+// plainOf is an item's answer to a question in words, of any type.
+func plainOf(it item, key string, note bool) (string, bool) {
+	if va, ok := decodeValue(it.Answers[key]); ok {
+		return plainValue(va, it.Positions[key]), true
+	}
+	a, ok := answerOf(it, key)
+	if !ok {
+		return "", false
+	}
+	return plainAnswer(a, note), true
+}
+
 // answerOf decodes an item's answer to a question.
 func answerOf(it item, key string) (answer, bool) {
 	raw, ok := it.Answers[key]
@@ -150,8 +162,11 @@ func (o *csvOutput) item(it item) error {
 		row := []string{"source", "status", "flagged", "matched"}
 		for _, q := range o.template.Questions {
 			row = append(row, q.Key)
-			if o.types[q.Key] == "choice" {
+			switch {
+			case o.types[q.Key] == "choice":
 				row = append(row, q.Key+"_probability")
+			case template.IsValueType(o.types[q.Key]):
+				row = append(row, q.Key+"_found", q.Key+"_line")
 			}
 		}
 		if err := o.w.Write(cells(append(row, "error"))); err != nil {
@@ -161,6 +176,14 @@ func (o *csvOutput) item(it item) error {
 	row := []string{it.Source, it.Status,
 		strconv.FormatBool(o.marks.has(it.Result, flagged)), strconv.FormatBool(o.marks.has(it.Result, matched))}
 	for _, q := range o.template.Questions {
+		if template.IsValueType(o.types[q.Key]) {
+			if va, ok := decodeValue(it.Answers[q.Key]); ok {
+				row = append(row, csvValue(va, it.Positions[q.Key])...)
+			} else {
+				row = append(row, "", "", "")
+			}
+			continue
+		}
 		a, ok := answerOf(it, q.Key)
 		switch {
 		case o.types[q.Key] == "choice" && ok:
@@ -294,11 +317,11 @@ func table(b *strings.Builder, s *template.Template, m marks, items []item) {
 		}
 		fmt.Fprintf(b, "| %s | %s |", mark, mdText(it.Source))
 		for _, q := range s.Questions {
-			a, ok := answerOf(it, q.Key)
+			text, ok := plainOf(it, q.Key, false)
 			cell := ""
 			if ok {
-				cell = mdText(plainAnswer(a, false))
-				if v := m.judge(q.Key, a); v == flagged || v == matched {
+				cell = mdText(text)
+				if v, _ := m.verdictOf(it.Result, q.Key); v == flagged || v == matched {
 					cell = "**" + cell + "**"
 				}
 			} else if it.Status != "complete" && q.Key == s.Questions[0].Key {
@@ -378,19 +401,19 @@ func (o *githubOutput) item(it item) error {
 	}
 	var keys, names, lines []string
 	for _, q := range o.template.Questions {
-		a, ok := answerOf(it, q.Key)
+		text, ok := plainOf(it, q.Key, true)
 		if !ok {
 			continue
 		}
 		prefix := "  "
-		if o.marks.judge(q.Key, a) == mark {
+		if v, _ := o.marks.verdictOf(it.Result, q.Key); v == mark {
 			keys, names = append(keys, q.Key), append(names, clean(q.Key))
 			prefix = "! "
 			if mark == matched {
 				prefix = "● "
 			}
 		}
-		line := prefix + clean(q.Key) + ": " + plainAnswer(a, true)
+		line := prefix + clean(q.Key) + ": " + text
 		if w := it.where[q.Key]; w != "" {
 			line += " in " + clean(w)
 		}
@@ -400,6 +423,9 @@ func (o *githubOutput) item(it item) error {
 	file, line := location(it.Source)
 	if file != "" {
 		props = append(props, "file="+escapeProperty(file))
+		if line == 0 {
+			line = valueLine(it, keys)
+		}
 		if line == 0 {
 			line = partLine(it, keys)
 		}
@@ -490,6 +516,23 @@ func isCommit(s string) bool {
 		}
 	}
 	return true
+}
+
+// valueLine is the line of the first value or passage among keys that has
+// a checked position in its file, or 0.
+func valueLine(it item, keys []string) int {
+	for _, k := range keys {
+		pos := it.Positions[k]
+		if pos.Value != nil && pos.Value.Line > 0 {
+			return pos.Value.Line
+		}
+		for _, p := range pos.Passages {
+			if p.Line > 0 {
+				return p.Line
+			}
+		}
+	}
+	return 0
 }
 
 // partLine is the first line of the part that decided a question, for an

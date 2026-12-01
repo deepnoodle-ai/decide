@@ -107,6 +107,33 @@ off, or remove them, as they land.
       exported in every shell. Keys go in a file under `DECIDE_HOME` that
       only the user can read. Environment variables still take precedence.
 
+## Extraction
+
+Read values from the state, each with a probability and a checked
+position. See the [PRD](prds/extraction.md) and the
+[spec](design/extraction.md).
+
+- [ ] **Spike: spans on real responses.** Record Liquid and Clairic
+      answers on non-ASCII and object states, and check the source rule.
+      It did not run in the first PR, so positions are checked only
+      against fakes. The CLI sends files as string states and takes the
+      nearest occurrence when offsets miss; the spike says whether
+      records need more.
+- [x] **Root types.** `Text`, `Number`, `Date`, and `Spans` questions,
+      and positions checked against the state.
+- [x] **Liquid.** `backend.Liquid` and `--provider liquid`, with `d1.2`.
+- [x] **Clairic on Cloudflare.** `clairic` and `clairic-flash`.
+- [x] **Extraction templates.** The new types in `template.json`,
+      `missing` and `unchecked` flags, and `invoice-fields`.
+- [ ] **A recording of `invoice-fields`.** `site/tapes/invoice-fields.tape`
+      is written; record it with `LIQUID_API_KEY` set, then show it in the
+      recipe.
+- [ ] **PDFs on Clairic.** Clairic takes up to four PDFs; the Cloudflare
+      transport sends images only. The PRD moved this use case here.
+- [ ] **Later, when a user needs them.** `Estimate` (a number with a
+      range), `Box` on Liquid and Jev (after #106), and a Perplexity
+      backend for `locate`.
+
 ## Agents
 
 - [x] **Claude Code plugin.** Installed with `/plugin marketplace add

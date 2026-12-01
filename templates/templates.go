@@ -24,6 +24,9 @@
 // with no default; set it with [Template.With] before asking its question.
 // [ReceiptQuality] reads images and [InvoiceCheck] reads PDFs: attach the
 // file with [decide.WithMedia], on a provider that reads it.
+// [InvoiceFields] reads values with [decide.Text], [decide.Number], and
+// [decide.Date] questions, which backend.Liquid answers; flag a missing
+// value with Flagged as for any other answer.
 // [Template.Input] says which kind of file a template reads.
 //
 // The package exports flags, not the matches a template such as Relevance
@@ -48,6 +51,7 @@ var (
 	CodeRisk        = builtin("code-risk")
 	CommandRisk     = builtin("command-risk")
 	InvoiceCheck    = builtin("invoice-check")
+	InvoiceFields   = builtin("invoice-fields")
 	PRDescription   = builtin("pr-description")
 	PromptInjection = builtin("prompt-injection")
 	ReceiptQuality  = builtin("receipt-quality")
@@ -61,7 +65,7 @@ var (
 
 // All returns the built-in templates, sorted by name.
 func All() []*Template {
-	return []*Template{CodeRisk, CommandRisk, InvoiceCheck, PRDescription, PromptInjection, ReceiptQuality,
+	return []*Template{CodeRisk, CommandRisk, InvoiceCheck, InvoiceFields, PRDescription, PromptInjection, ReceiptQuality,
 		Relevance, Security, Sentiment, TaskReadiness, TicketRouting, Triage}
 }
 
@@ -160,6 +164,27 @@ func (t *Template) Score(key string) *decide.ScoreQuestion {
 	return q
 }
 
+// Text returns a new copy of the text question named key, or nil when key
+// names no such question.
+func (t *Template) Text(key string) *decide.TextQuestion {
+	q, _ := t.Question(key).(*decide.TextQuestion)
+	return q
+}
+
+// Number returns a new copy of the number question named key, or nil when
+// key names no such question.
+func (t *Template) Number(key string) *decide.NumberQuestion {
+	q, _ := t.Question(key).(*decide.NumberQuestion)
+	return q
+}
+
+// Date returns a new copy of the date question named key, or nil when key
+// names no such question.
+func (t *Template) Date(key string) *decide.DateQuestion {
+	q, _ := t.Question(key).(*decide.DateQuestion)
+	return q
+}
+
 // Flag returns the template's flag for the question named key, as written
 // in template.json, such as "yes >= 80%". A condition with no threshold,
 // such as "no", holds when that answer is at least 60% likely. It is nil
@@ -196,6 +221,17 @@ func (t *Template) Flagged(key string, a decide.Answer) bool {
 			return false
 		}
 		prob, score = func(string) float64 { return 0 }, a.Score
+	case *decide.TextAnswer, *decide.NumberAnswer, *decide.DateAnswer, *decide.SpansAnswer:
+		f, ok := facts(a, t.types[key])
+		if !ok {
+			return false
+		}
+		for _, c := range t.flags[key] {
+			if c.HoldsFor(f) {
+				return true
+			}
+		}
+		return false
 	default:
 		return false
 	}
@@ -205,6 +241,41 @@ func (t *Template) Flagged(key string, a decide.Answer) bool {
 		}
 	}
 	return false
+}
+
+// facts are what a flag on a value or passages reads from an answer of
+// type typ. ok is false for a nil answer or one of another type.
+func facts(a decide.Answer, typ string) (template.Facts, bool) {
+	switch a := a.(type) {
+	case *decide.TextAnswer:
+		if a == nil || typ != "text" {
+			return template.Facts{}, false
+		}
+		return template.Facts{Missing: a.Missing(), Unreadable: !a.Missing() && a.Value == nil,
+			Unchecked: a.Position.Failed(), Found: a.Found}, true
+	case *decide.NumberAnswer:
+		if a == nil || typ != "number" {
+			return template.Facts{}, false
+		}
+		return template.Facts{Missing: a.Missing(), Unreadable: !a.Missing() && a.Value == nil,
+			Unchecked: a.Position.Failed(), Found: a.Found, Number: a.Value}, true
+	case *decide.DateAnswer:
+		if a == nil || typ != "date" {
+			return template.Facts{}, false
+		}
+		return template.Facts{Missing: a.Missing(), Unreadable: !a.Missing() && a.Value == nil,
+			Unchecked: a.Position.Failed(), Found: a.Found}, true
+	case *decide.SpansAnswer:
+		if a == nil || typ != "spans" {
+			return template.Facts{}, false
+		}
+		f := template.Facts{Missing: len(a.Passages) == 0}
+		for _, p := range a.Passages {
+			f.Unchecked = f.Unchecked || p.Position.Failed()
+		}
+		return f, true
+	}
+	return template.Facts{}, false
 }
 
 // Parameters returns the names of the template's parameters, sorted. A

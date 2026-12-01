@@ -15,19 +15,19 @@
 // takes. A file that is wrong on every provider, such as PNG bytes declared
 // as image/jpeg or an http:// URL, returns decide.ErrInvalidRequest.
 //
-//	             TypeSafe  Cloudflare        OpenAI              Gemini
-//	image bytes  no        PNG, JPEG, WebP   PNG, JPEG, WebP     PNG, JPEG, WebP, HEIC, HEIF, GIF, BMP, TIFF
-//	image URL    no        no                yes                 yes
-//	PDF          no        no                no                  bytes or URL
-//	audio        no        no                no                  bytes or URL
-//	video        no        no                no                  bytes or URL, not YouTube
-//	limits                 4 images; 4 MiB   1,500 images;       100 MB of inline base64,
-//	                       and 16 MP each;   512 MB a request    50 MB when a PDF is inline
-//	                       8 MiB in all
+//	             TypeSafe, Liquid  Cloudflare        OpenAI              Gemini
+//	image bytes  no                PNG, JPEG, WebP   PNG, JPEG, WebP     PNG, JPEG, WebP, HEIC, HEIF, GIF, BMP, TIFF
+//	image URL    no                no                yes                 yes
+//	PDF          no                no                no                  bytes or URL
+//	audio        no                no                no                  bytes or URL
+//	video        no                no                no                  bytes or URL, not YouTube
+//	limits                         4 images; 4 MiB   1,500 images;       100 MB of inline base64,
+//	                               and 16 MP each;   512 MB a request    50 MB when a PDF is inline
+//	                               8 MiB in all
 //
 // TypeSafe's Jev reads images only as a preview, and decide does not send
-// them yet. A photo from a phone camera is often more than 4 MiB: resize it
-// for Cloudflare.
+// them yet. decide sends Liquid text only. A photo from a phone camera is
+// often more than 4 MiB: resize it for Cloudflare.
 //
 // A request with media gets a 5-minute attempt timeout, unless
 // decide.WithAttemptTimeout or decide.WithCallAttemptTimeout sets one, and
@@ -44,6 +44,17 @@
 //		decide.Noul("Can you read the total?"),
 //		decide.WithMedia(decide.Media{MIMEType: "image/jpeg", Data: photo}))
 //
+// # Question types
+//
+// TypeSafe, OpenAI, Gemini, and Cloudflare's Clef answer noul, choice, and
+// score questions. Liquid answers those and the extraction types text,
+// number, date, and spans. Cloudflare's Clairic answers only the
+// extraction types, about a string state. A request
+// with a type its provider does not answer returns an error wrapping
+// errors.ErrUnsupported before any network call, and the message names the
+// type and the question key. decide never splits a request across
+// providers or calls.
+//
 // To test a provider's media rules, set Config.BaseURL to an
 // httptest.Server: a file the provider cannot take never reaches it, and a
 // file it takes arrives in the provider's wire form. To test code that
@@ -51,14 +62,19 @@
 package backend
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/deepnoodle-ai/decide"
 	"github.com/deepnoodle-ai/decide/cloudflare"
 	"github.com/deepnoodle-ai/decide/gemini"
+	"github.com/deepnoodle-ai/decide/internal/media"
 	"github.com/deepnoodle-ai/decide/openai"
 )
 
@@ -68,6 +84,9 @@ type Provider string
 const (
 	// TypeSafe uses the TypeSafe System One API. The default model is jev-latest.
 	TypeSafe Provider = "typesafe"
+	// Liquid uses Liquid's decisions API, which implements the System One
+	// API at https://api.liquid.ai/decisions. The default model is d1.2.
+	Liquid Provider = "liquid"
 	// Cloudflare uses Workers AI. The default model is clef.
 	Cloudflare Provider = "cloudflare"
 	// OpenAI uses the Decisions API, in beta. The default model is gpt-6-luna.
@@ -78,9 +97,8 @@ const (
 )
 
 // Config selects a provider and its connection settings. APIKey is a
-// TypeSafe API key, Cloudflare Workers AI API token, OpenAI API key, or
-// Gemini API key,
-// depending on Provider.
+// TypeSafe API key, Liquid API key, Cloudflare Workers AI API token, OpenAI
+// API key, or Gemini API key, depending on Provider.
 // AccountID is required only for Cloudflare. Provider must be explicit.
 type Config struct {
 	Provider   Provider
@@ -122,11 +140,17 @@ func NewClient(cfg Config, opts ...decide.ClientOption) (*decide.Client, error) 
 		if cfg.AccountID != "" {
 			return nil, fmt.Errorf("%w: backend AccountID is only for Cloudflare", decide.ErrInvalidRequest)
 		}
-		transport, err = decide.NewHTTPTransport(decide.HTTPTransportConfig{
-			APIKey: cfg.APIKey, BaseURL: cfg.BaseURL, HTTPClient: cfg.HTTPClient, UserAgent: cfg.UserAgent,
-		})
+		transport, err = newSystemOne(cfg, TypeSafe, "")
 		if model == "" {
 			model = "jev-latest"
+		}
+	case Liquid:
+		if cfg.AccountID != "" {
+			return nil, fmt.Errorf("%w: backend AccountID is only for Cloudflare", decide.ErrInvalidRequest)
+		}
+		transport, err = newSystemOne(cfg, Liquid, liquidBaseURL)
+		if model == "" {
+			model = "d1.2"
 		}
 	case Cloudflare:
 		transport, err = cloudflare.NewTransport(cloudflare.Config{
@@ -157,7 +181,7 @@ func NewClient(cfg Config, opts ...decide.ClientOption) (*decide.Client, error) 
 			model = "gemini-decision-1"
 		}
 	default:
-		return nil, fmt.Errorf("%w: backend Provider must be typesafe, cloudflare, openai, or gemini", decide.ErrInvalidRequest)
+		return nil, fmt.Errorf("%w: backend Provider must be typesafe, liquid, cloudflare, openai, or gemini", decide.ErrInvalidRequest)
 	}
 	if err != nil {
 		return nil, err
@@ -166,4 +190,68 @@ func NewClient(cfg Config, opts ...decide.ClientOption) (*decide.Client, error) 
 	all = append(all, opts...)
 	all = append(all, decide.WithoutEnvironment(), decide.WithTransport(transport))
 	return decide.NewClient(all...)
+}
+
+const liquidBaseURL = "https://api.liquid.ai/decisions"
+
+// extractionTypes are the question types Liquid answers and TypeSafe does
+// not. They are wire strings, so the check needs no Go types for them.
+var extractionTypes = map[string]bool{"text": true, "number": true, "date": true, "spans": true}
+
+// systemOne is the root HTTP transport for a provider that speaks the
+// System One API. TypeSafe and Liquid take the same request, so it checks
+// question types and media itself, before any network call, and names the
+// provider in its errors.
+type systemOne struct {
+	*decide.HTTPTransport
+	provider Provider
+}
+
+func newSystemOne(cfg Config, p Provider, defaultBaseURL string) (decide.Transport, error) {
+	base := cfg.BaseURL
+	if base == "" {
+		base = defaultBaseURL
+	}
+	t, err := decide.NewHTTPTransport(decide.HTTPTransportConfig{
+		APIKey: cfg.APIKey, BaseURL: base, HTTPClient: cfg.HTTPClient, UserAgent: cfg.UserAgent,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &systemOne{HTTPTransport: t, provider: p}, nil
+}
+
+// CheckMedia rejects every file: decide sends neither provider media yet.
+func (t *systemOne) CheckMedia(req *decide.Request) error {
+	if t.provider == TypeSafe || len(req.Media) == 0 {
+		return t.HTTPTransport.CheckMedia(req)
+	}
+	m := req.Media[0]
+	what := "files"
+	if k := m.Kind(); k != "" {
+		what = media.Plural(string(k))
+	}
+	return fmt.Errorf("%w: %s reads text only in decide (media[0], %s); choose a provider that reads %s, such as backend.Gemini",
+		errors.ErrUnsupported, t.provider, m.MIMEType, what)
+}
+
+// SystemOne rejects a question type the provider does not answer, then
+// sends one attempt.
+func (t *systemOne) SystemOne(ctx context.Context, req *decide.Request) (*decide.Response, error) {
+	if t.provider == TypeSafe {
+		for _, key := range slices.Sorted(maps.Keys(req.Questions)) {
+			q := req.Questions[key]
+			if q == nil {
+				continue
+			}
+			if typ := q.QuestionType(); extractionTypes[typ] {
+				return nil, fmt.Errorf("%w: typesafe does not answer %q questions (questions[%q]); backend.Liquid answers text, number, date, and spans",
+					errors.ErrUnsupported, typ, key)
+			}
+		}
+	}
+	if err := t.CheckMedia(req); err != nil {
+		return nil, err
+	}
+	return t.HTTPTransport.SystemOne(ctx, req)
 }

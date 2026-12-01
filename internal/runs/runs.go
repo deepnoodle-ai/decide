@@ -17,6 +17,7 @@ package runs
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -85,7 +86,14 @@ type Result struct {
 	Model     string                     `json:"model,omitempty"`
 	RequestID string                     `json:"request_id,omitempty"`
 	Cached    []string                   `json:"cached,omitempty"` // the questions whose answers came from the cache
-	Error     string                     `json:"error,omitempty"`
+	// Positions are where each value or passage lies, for the questions
+	// that read them, beside the answers, which stay as the provider sent
+	// them.
+	Positions map[string]Positions `json:"positions,omitempty"`
+	// Passes is how many passes the provider billed, for Clairic, which
+	// bills the state once per pass.
+	Passes int    `json:"passes,omitempty"`
+	Error  string `json:"error,omitempty"`
 	// Local is set when decide rejected the item itself, before sending it,
 	// such as an image the provider would not take.
 	Local bool `json:"local,omitempty"`
@@ -106,6 +114,7 @@ type input struct {
 	Part        *Part           `json:"part,omitempty"`
 	Value       json.RawMessage `json:"input,omitempty"`
 	State       json.RawMessage `json:"state"`
+	Origin      *source.Origin  `json:"origin,omitempty"` // where the state's text starts in its file
 	Image       string          `json:"image,omitempty"`
 	ContentType string          `json:"content_type,omitempty"`
 }
@@ -147,10 +156,10 @@ func (r *Run) Add(it source.Item) error {
 		r.MediaItems++
 	}
 	if len(it.Parts) == 0 {
-		return r.add(input{Index: r.Total, Source: it.Label, Value: it.Value, State: it.State}, it)
+		return r.add(input{Index: r.Total, Source: it.Label, Value: it.Value, State: it.State, Origin: it.Origin}, it)
 	}
 	for i, p := range it.Parts {
-		in := input{Index: r.Total, Source: it.Label, Value: it.Value, State: p.State,
+		in := input{Index: r.Total, Source: it.Label, Value: it.Value, State: p.State, Origin: p.Origin,
 			Part: &Part{N: i + 1, Of: len(it.Parts), Lines: p.Lines, Size: p.Size}}
 		if err := r.add(in, it); err != nil {
 			return err
@@ -642,8 +651,63 @@ func (r *Run) attach(req *decide.Request, contentType string, data []byte) error
 // whose answers the cache doesn't hold, and sends nothing when it holds
 // them all.
 func (r *Run) evaluate(ctx context.Context, client *decide.Client, questions questionSet, in input) (Result, error) {
+	state, rendered := r.sentState(in, questions.decoded)
+	req := decide.NewRequest(state)
+	res, err := r.answer(ctx, client, questions, in, req)
+	if err == nil && res.Status == "complete" {
+		res.Positions = locate(in, state, req.Media, questions.decoded, res.Answers)
+		if rendered {
+			res.Positions = notGiven(res.Positions)
+		}
+	}
+	return res, err
+}
+
+// stringStateModels are the models that read only a string state.
+var stringStateModels = []string{"clairic", "clairic-flash"}
+
+// sentState is the state sent for an input. The text of a file goes as a
+// string when a question reads values, so positions count in the text
+// alone, and to a model that reads only a string state. Such a model gets
+// any other state as indented JSON, and rendered is then true: positions
+// in it count in text the user never sees.
+func (r *Run) sentState(in input, questions map[string]decide.Question) (state json.RawMessage, rendered bool) {
+	stringOnly := r.Provider == "cloudflare" && slices.Contains(stringStateModels, r.Model)
+	if in.Origin != nil && (stringOnly || readsValues(questions)) {
+		if t := textOf(in.State); t.ok {
+			if b, err := json.Marshal(t.text); err == nil {
+				return b, false
+			}
+		}
+	}
+	if !stringOnly {
+		return in.State, false
+	}
+	var b bytes.Buffer
+	if json.Indent(&b, in.State, "", "  ") != nil {
+		return in.State, false
+	}
+	out, err := json.Marshal(b.String())
+	if err != nil {
+		return in.State, false
+	}
+	return out, true
+}
+
+// readsValues reports whether any question reads a value or passages.
+func readsValues(questions map[string]decide.Question) bool {
+	for _, q := range questions {
+		switch q.QuestionType() {
+		case "text", "number", "date", "spans":
+			return true
+		}
+	}
+	return false
+}
+
+// answer asks req's questions about an input, with the cache.
+func (r *Run) answer(ctx context.Context, client *decide.Client, questions questionSet, in input, req *decide.Request) (Result, error) {
 	res := Result{Index: in.Index, Source: in.Source, Part: in.Part, Input: in.Value, Status: "failed"}
-	req := decide.NewRequest(in.State)
 	var image []byte
 	if in.Image != "" {
 		res.Local = true
@@ -704,6 +768,8 @@ func (r *Run) evaluate(ctx context.Context, client *decide.Client, questions que
 		r.cache.Store(r.source, it, questions.sent, o.Answers, o.Model)
 		if round == 0 {
 			out = o
+		} else {
+			out.Passes += o.Passes
 		}
 		maps.Copy(answers, o.Answers)
 		if round == 0 && o.Model != "" && len(cached) > 0 {
@@ -768,6 +834,10 @@ func (r *Run) ask(ctx context.Context, client *decide.Client, req *decide.Reques
 			res.RequestID = api.RequestID
 		}
 		return res, nil
+	}
+	// Clairic bills by the pass and reports the count in the usage.
+	if raw, ok := resp.Usage.Extra["passes"]; ok {
+		json.Unmarshal(raw, &res.Passes)
 	}
 	res.Answers = map[string]json.RawMessage{}
 	for key, a := range resp.Answers {

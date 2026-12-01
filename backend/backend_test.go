@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -152,6 +153,7 @@ func TestInvalidConfigAndConnectionOptions(t *testing.T) {
 		{Provider: backend.TypeSafe, APIKey: testKey, AccountID: "account-1"},
 		{Provider: backend.OpenAI, APIKey: testKey, AccountID: "account-1"},
 		{Provider: backend.Gemini}, {Provider: backend.Gemini, APIKey: testKey, AccountID: "account-1"},
+		{Provider: backend.Liquid}, {Provider: backend.Liquid, APIKey: testKey, AccountID: "account-1"},
 	} {
 		if _, err := backend.NewClient(cfg); err == nil {
 			t.Fatalf("invalid config accepted: %v", cfg)
@@ -203,4 +205,76 @@ func ExampleNewClient() {
 	// Output:
 	// typesafe jev-latest 0.93
 	// cloudflare clef 0.93
+}
+
+func TestLiquidProvider(t *testing.T) {
+	var path, auth, model string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path, auth = r.URL.Path, r.Header.Get("Authorization")
+		if r.Method == http.MethodGet {
+			fmt.Fprint(w, `{"models":[{"name":"d1.2"},{"name":"d1.2-ultra"}]}`)
+			return
+		}
+		var body struct {
+			Model string `json:"model"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		model = body.Model
+		fmt.Fprintf(w, `{"model":%q,"answers":{"billing":{"type":"noul","noul":0.93}}}`, body.Model)
+	}))
+	defer srv.Close()
+	client, err := backend.NewClient(backend.Config{Provider: backend.Liquid, APIKey: "liquid_" + testKey, BaseURL: srv.URL + "/decisions"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := decide.NewRequest("Where is my refund?")
+	billing := decide.Ask(req, "billing", decide.Noul("Is this about billing?"))
+	resp, err := client.SystemOne(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, err := billing.From(resp); err != nil || a.Noul != 0.93 || path != "/decisions/v1/systemone" || model != "d1.2" || auth != "Bearer liquid_"+testKey {
+		t.Fatalf("liquid backend: path %q model %q auth %q answer %+v %v", path, model, auth, a, err)
+	}
+	if list, err := client.Models.List(context.Background()); err != nil || path != "/decisions/v1/models" || len(list.Models) != 2 {
+		t.Fatalf("liquid models: path %q %v", path, err)
+	}
+}
+
+// TypeSafe and Liquid share the root transport. backend.NewClient stops a
+// question type TypeSafe does not answer before any network call, and lets
+// Liquid send it.
+func TestQuestionTypesTheProviderDoesNotAnswer(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		fmt.Fprint(w, `{"answers":{"ok":{"type":"noul","noul":0.9},"vendor":{"type":"text","value":"Acme"}}}`)
+	}))
+	defer srv.Close()
+	ask := func(p backend.Provider, typ string) error {
+		client, err := backend.NewClient(backend.Config{Provider: p, APIKey: testKey, BaseURL: srv.URL}, decide.WithMaxRetries(0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := decide.NewRequest("Invoice from Acme, total $1,200.")
+		req.Questions["ok"] = decide.Noul("Is this an invoice?")
+		req.Questions["vendor"] = &decide.RawQuestion{Type: typ, JSON: json.RawMessage(`{"type":"` + typ + `","instructions":"Who sent it?"}`)}
+		_, err = client.SystemOne(context.Background(), req, decide.WithCallValidation(false))
+		return err
+	}
+	for _, typ := range []string{"text", "number", "date", "spans"} {
+		err := ask(backend.TypeSafe, typ)
+		if !errors.Is(err, errors.ErrUnsupported) || !strings.Contains(err.Error(), fmt.Sprintf(`%q questions (questions["vendor"])`, typ)) {
+			t.Fatalf("typesafe %s: %v", typ, err)
+		}
+	}
+	if n := hits.Load(); n != 0 {
+		t.Fatalf("typesafe sent %d requests it cannot answer", n)
+	}
+	if err := ask(backend.Liquid, "text"); err != nil || hits.Load() != 1 {
+		t.Fatalf("liquid text: %v, %d requests", err, hits.Load())
+	}
+	if err := ask(backend.TypeSafe, "future-type"); err != nil {
+		t.Fatalf("typesafe sends types decide does not know: %v", err)
+	}
 }

@@ -101,8 +101,11 @@ func (t *Transport) ListModels(context.Context) (*decide.ModelList, error) {
 }
 
 // SystemOne sends one request to the model-specific Workers AI route.
-// It does not retry or mutate req. req.Model must be clef or clef-flash.
-// Response.Raw contains the redacted complete Workers AI envelope.
+// It does not retry or mutate req. req.Model must be clef, clef-flash,
+// clairic, or clairic-flash. For Clairic, it sends the questions as fields
+// and translates the answers to the System One wire shape.
+// Response.Raw contains the redacted complete Workers AI envelope, with
+// Clairic's answers as Clairic sent them.
 // Response.Extra["cloudflare"] contains envelope metadata without result.
 // CF-Ray, when supplied, remains in Header; RequestID is not synthesized.
 // Malformed or non-JSON response bodies are suppressed to protect credentials.
@@ -118,7 +121,11 @@ func (t *Transport) SystemOne(ctx context.Context, req *decide.Request) (*decide
 	if len(req.Media) > 0 {
 		body, err = encodeBody(req)
 	} else {
-		body, err = json.Marshal(req)
+		if isClairic(req.Model) {
+			body, err = clairicJSON(req)
+		} else {
+			body, err = json.Marshal(req)
+		}
 		if err == nil && len(body) > maxRequestBytes {
 			return nil, fmt.Errorf("%w: cloudflare request exceeds 13 MiB", decide.ErrInvalidRequest)
 		}
@@ -177,6 +184,11 @@ func (t *Transport) SystemOne(ctx context.Context, req *decide.Request) (*decide
 	}
 	if !object(result["answers"]) {
 		return nil, fmt.Errorf("%w: cloudflare result.answers must be an object", decide.ErrDecode)
+	}
+	if isClairic(req.Model) {
+		if envelope.Result, err = clairicResult(envelope.Result, req); err != nil {
+			return nil, fmt.Errorf("%w: cloudflare result: %w", decide.ErrDecode, err)
+		}
 	}
 	resp, err := decide.DecodeResponse(envelope.Result, req)
 	if err != nil {

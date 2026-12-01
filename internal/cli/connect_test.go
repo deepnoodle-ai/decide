@@ -45,3 +45,22 @@ func TestConnectGemini(t *testing.T) {
 		t.Fatalf("cache address %q", got)
 	}
 }
+
+func TestConnectLiquid(t *testing.T) {
+	t.Setenv("LIQUID_API_KEY", "")
+	if _, err := connect("liquid", ""); err == nil || !strings.Contains(err.Error(), "LIQUID_API_KEY") {
+		t.Fatalf("missing key: %v", err)
+	}
+	t.Setenv("LIQUID_API_KEY", "liquid_test")
+	t.Setenv("LIQUID_BASE_URL", "https://gateway.example.com/decisions/")
+	c, err := connect("liquid", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.DefaultModel() != "d1.2" || defaultModels["liquid"] != "d1.2" {
+		t.Fatalf("default model %q, %q", c.DefaultModel(), defaultModels["liquid"])
+	}
+	if got := address("liquid"); got != "https://gateway.example.com/decisions" {
+		t.Fatalf("cache address %q", got)
+	}
+}

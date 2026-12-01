@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -19,8 +20,12 @@ const DefaultFlagAt = 0.6
 // Flag marks the answers to a question that need attention. Each condition
 // is a string: "yes" or "no" for a noul question, an option name for a
 // choice question, either one followed by a threshold such as ">= 80%", or
-// a comparison such as "<= 1.5" for a score question. A question is flagged
-// when any of its conditions holds.
+// a comparison such as "<= 1.5" for a score question. A question that reads
+// a value takes "missing", "found < 80%" (any comparison and percentage),
+// "unreadable" for a number or date, "unchecked", and for a number a
+// comparison such as "> 10000"; a spans question takes "missing" (no
+// passages found) and "unchecked". A question is flagged when any of its
+// conditions holds.
 //
 // In template.json a flag is a string, or a list of strings.
 type Flag []string
@@ -86,14 +91,25 @@ func marshalMark(conds []string) ([]byte, error) {
 	return bytes.TrimSpace(b.Bytes()), nil
 }
 
-// Condition is one parsed flag condition. It holds when the value compared
-// (the probability of Answer, or the score when Answer is empty) satisfies
-// Op Value.
+// Condition is one parsed flag condition. On a judgment, it holds when the
+// value compared (the probability of Answer, or the score when Answer is
+// empty) satisfies Op Value. On a value or passages, Check says what it
+// tests; see HoldsFor.
 type Condition struct {
 	Answer string  // "yes", "no", or a choice option; empty for a score
 	Op     string  // ">=", ">", "<=", or "<"
-	Value  float64 // a probability from 0 to 1, or a score level
+	Value  float64 // a probability from 0 to 1, a score level, or a number
+	Check  string  // for a value or passages: one of the Check constants
 }
+
+// Checks on a value or passages.
+const (
+	CheckMissing    = "missing"    // the value is not in the state; for passages, none were found
+	CheckUnreadable = "unreadable" // found, but not readable as a number or date
+	CheckUnchecked  = "unchecked"  // a position failed the check against the state
+	CheckFound      = "found"      // Found compared with Op Value
+	CheckNumber     = "number"     // the number read compared with Op Value
+)
 
 // Holds reports whether the condition is true, given the probability of
 // each answer or the score.
@@ -102,15 +118,47 @@ func (c Condition) Holds(prob func(answer string) float64, score float64) bool {
 	if c.Answer != "" {
 		x = prob(c.Answer)
 	}
-	switch c.Op {
+	return compare(x, c.Op, c.Value)
+}
+
+func compare(x float64, op string, v float64) bool {
+	switch op {
 	case ">=":
-		return x >= c.Value
+		return x >= v
 	case ">":
-		return x > c.Value
+		return x > v
 	case "<=":
-		return x <= c.Value
+		return x <= v
 	case "<":
-		return x < c.Value
+		return x < v
+	}
+	return false
+}
+
+// Facts are what a condition on a value or passages reads from an answer.
+type Facts struct {
+	Missing    bool     // Found is under 50%, or no passages were found
+	Unreadable bool     // not missing, but with no value
+	Unchecked  bool     // a position failed the check
+	Found      *float64 // nil when the provider gave none, or for passages
+	Number     *float64 // the number read; nil when missing or unreadable
+}
+
+// HoldsFor reports whether a condition on a value or passages is true. A
+// comparison of Found or of the number is false when there is none to
+// compare.
+func (c Condition) HoldsFor(f Facts) bool {
+	switch c.Check {
+	case CheckMissing:
+		return f.Missing
+	case CheckUnreadable:
+		return f.Unreadable
+	case CheckUnchecked:
+		return f.Unchecked
+	case CheckFound:
+		return f.Found != nil && compare(*f.Found, c.Op, c.Value)
+	case CheckNumber:
+		return f.Number != nil && !f.Missing && compare(*f.Number, c.Op, c.Value)
 	}
 	return false
 }
@@ -143,6 +191,9 @@ func conditions(list []string, typ string, k mark) ([]Condition, error) {
 
 func parseCondition(s, typ string, k mark) (Condition, error) {
 	s = strings.TrimSpace(s)
+	if IsValueType(typ) {
+		return parseValueCondition(s, typ, k)
+	}
 	if typ == "score" {
 		for _, op := range ops {
 			if rest, ok := strings.CutPrefix(s, op); ok {
@@ -171,6 +222,62 @@ func parseCondition(s, typ string, k mark) (Condition, error) {
 		return Condition{}, fmt.Errorf("%s %q should be %s", k.noun, s, example)
 	}
 	return c, nil
+}
+
+// valueExamples are the conditions each value type takes, for messages.
+var valueExamples = map[string]string{
+	"text":   `"missing", "found < 80%", or "unchecked"`,
+	"number": `"missing", "found < 80%", "unreadable", "unchecked", or a comparison like "> 10000"`,
+	"date":   `"missing", "found < 80%", "unreadable", or "unchecked"`,
+	"spans":  `"missing" (no passages found) or "unchecked"`,
+}
+
+// parseValueCondition parses a condition on a text, number, or date value,
+// or on passages, and checks that it fits the question type.
+func parseValueCondition(s, typ string, k mark) (Condition, error) {
+	bad := func(why string) (Condition, error) {
+		return Condition{}, fmt.Errorf("%s %q %s; a %s question is %s with %s", k.noun, s, why, typ, k.verb, valueExamples[typ])
+	}
+	switch s {
+	case CheckMissing, CheckUnchecked:
+		return Condition{Check: s}, nil
+	case CheckUnreadable:
+		if typ != "number" && typ != "date" {
+			return bad("applies only to a number or date")
+		}
+		return Condition{Check: s}, nil
+	}
+	check, rest := CheckNumber, s
+	if r, ok := strings.CutPrefix(s, "found"); ok {
+		check, rest = CheckFound, strings.TrimSpace(r)
+	}
+	for _, op := range ops {
+		r, ok := strings.CutPrefix(rest, op)
+		if !ok {
+			continue
+		}
+		r = strings.TrimSpace(r)
+		if check == CheckFound {
+			pct, ok := strings.CutSuffix(r, "%")
+			v, err := strconv.ParseFloat(strings.TrimSpace(pct), 64)
+			if !ok || err != nil || v < 0 || v > 100 {
+				return bad(`should give Found as a percentage, like "found < 80%"`)
+			}
+			if typ == "spans" {
+				return bad("compares Found, which passages do not have as a whole")
+			}
+			return Condition{Check: check, Op: op, Value: v / 100}, nil
+		}
+		v, err := strconv.ParseFloat(r, 64)
+		if err != nil || math.IsInf(v, 0) || math.IsNaN(v) {
+			return bad("should compare the number, like \"> 10000\"")
+		}
+		if typ != "number" {
+			return bad("compares a number")
+		}
+		return Condition{Check: check, Op: op, Value: v}, nil
+	}
+	return bad("is not a condition decide knows")
 }
 
 // checkFlags validates each flag and match against the question it names.

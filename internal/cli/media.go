@@ -14,7 +14,7 @@ import (
 )
 
 // providerNames are the providers' names for people.
-var providerNames = map[string]string{"typesafe": "TypeSafe", "cloudflare": "Cloudflare", "openai": "OpenAI", "gemini": "Gemini"}
+var providerNames = map[string]string{"typesafe": "TypeSafe", "liquid": "Liquid", "cloudflare": "Cloudflare", "openai": "OpenAI", "gemini": "Gemini"}
 
 // clefMaxPixels is the most pixels Clef takes in one image.
 const clefMaxPixels = 16_000_000

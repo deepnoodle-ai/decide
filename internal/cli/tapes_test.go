@@ -156,6 +156,8 @@ func TestTapes(t *testing.T) {
 				"REPO="+repo,
 				"TYPESAFE_API_KEY=test-key-00000000",
 				"TYPESAFE_BASE_URL="+tapeServer.URL,
+				"LIQUID_API_KEY=test-key-00000000",
+				"LIQUID_BASE_URL="+tapeServer.URL,
 			)
 			var stdout, stderr bytes.Buffer
 			cmd.Stdout = &stdout
@@ -182,7 +184,7 @@ func cleanEnv() []string {
 		name, _, _ := strings.Cut(kv, "=")
 		if strings.HasPrefix(name, "DECIDE_") || strings.HasPrefix(name, "TYPESAFE_") ||
 			strings.HasPrefix(name, "OPENAI_") || strings.HasPrefix(name, "CLOUDFLARE_") ||
-			strings.HasPrefix(name, "GEMINI_") ||
+			strings.HasPrefix(name, "GEMINI_") || strings.HasPrefix(name, "LIQUID_") ||
 			name == "PATH" || name == "HOME" {
 			continue
 		}

@@ -95,7 +95,7 @@ func encodeRequest(req *decide.Request) ([]byte, error) {
 				q.Levels = append(q.Levels, decisionLevel{Label: text(l)})
 			}
 		default:
-			return nil, fmt.Errorf("%w: openai supports noul, choice, and score questions", errors.ErrUnsupported)
+			return nil, fmt.Errorf("%w: openai does not answer %q questions (questions[%q]); it answers noul, choice, and score", errors.ErrUnsupported, wire.Type, key)
 		}
 		if strings.TrimSpace(q.Instructions) == "" {
 			return nil, invalid("question instructions must not be empty")

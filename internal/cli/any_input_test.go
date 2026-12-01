@@ -546,7 +546,7 @@ func TestMediaTableMatchesTransports(t *testing.T) {
 		template.Video: {MIMEType: "video/mp4", Data: []byte("\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom")},
 		template.PDF:   {MIMEType: "application/pdf", Data: []byte(asciiPDF)},
 	}
-	for _, provider := range []string{"typesafe", "cloudflare", "openai", "gemini"} {
+	for _, provider := range []string{"typesafe", "liquid", "cloudflare", "openai", "gemini"} {
 		cfg := backend.Config{Provider: backend.Provider(provider), APIKey: "test-key", BaseURL: srv.URL}
 		if provider == "cloudflare" {
 			cfg.AccountID = "acct"

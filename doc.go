@@ -42,6 +42,23 @@
 //	t, _ := tone.From(resp)    // *decide.ChoiceAnswer
 //	fmt.Println(resp.Model, b.Noul, t.Choice, t.Confidence)
 //
+// Four more read values from the state, on providers that answer them,
+// such as Liquid:
+//
+//   - [Text], [Number], and [Date]: one value, with Found, the probability
+//     that it is in the state, and the text as written. A value is missing
+//     when Found is under 0.5; a value that is found but has no Value is
+//     unreadable.
+//   - [Spans]: every passage of a kind, such as each piece of personal data.
+//
+// Each value and passage has a [Position], which decide checks against the
+// state it sent whenever it decodes a response with its request, even with
+// validation off: Checked reports that the state at those offsets is the
+// text the provider quoted, and Failed that the text is not there. When the
+// provider's offsets hold other text, decide takes the text's occurrence
+// nearest to them. Offsets are bytes into the state, or into the string at
+// Path for an object state.
+//
 // A question can be about a file: attach an image, PDF, audio clip, or video
 // with [WithMedia]. The call is the same on every provider. A provider that
 // cannot read the file returns an error wrapping errors.ErrUnsupported

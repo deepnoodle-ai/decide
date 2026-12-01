@@ -263,6 +263,10 @@ func (c *Client) SystemOne(ctx context.Context, req *Request, opts ...CallOption
 	if resp.Answers == nil {
 		resp.Answers = map[string]Answer{}
 	}
+	// The source rule runs again with the request as sent, media included,
+	// whatever the transport passed to DecodeResponse, and before
+	// validation, so it runs with validation off too.
+	checkPositions(&r, resp)
 	if validate {
 		invalid, verr := validateResponse(&r, resp)
 		if verr != nil {
