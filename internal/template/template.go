@@ -348,7 +348,8 @@ func hasControl(s string) bool {
 }
 
 // Validate checks that the template is complete and that every question is a
-// valid yes/no (noul), choice, or score question.
+// valid yes/no (noul), choice, or score question, or one that reads a value
+// (text, number, or date) or finds passages (spans).
 func (s *Template) Validate() error {
 	if !validName(s.Name) {
 		return fmt.Errorf("name %q must use lowercase letters, numbers, hyphens, or underscores", s.Name)
@@ -475,6 +476,29 @@ func (s *Template) ParameterNames() []string {
 	return names
 }
 
+// ValueTypes are the question types that read values or passages from the
+// state, rather than judge it.
+var ValueTypes = []string{"text", "number", "date", "spans"}
+
+// IsValueType reports whether typ reads a value or passages.
+func IsValueType(typ string) bool { return slices.Contains(ValueTypes, typ) }
+
+// Types returns the type of each question, in the template's order.
+func (s *Template) Types() []string {
+	out := make([]string, len(s.Questions))
+	for i, q := range s.Questions {
+		var body struct {
+			Type string `json:"type"`
+		}
+		json.Unmarshal(q.Raw, &body)
+		out[i] = body.Type
+	}
+	return out
+}
+
+// ReadsValues reports whether any question reads a value or passages.
+func (s *Template) ReadsValues() bool { return slices.ContainsFunc(s.Types(), IsValueType) }
+
 // Decode converts the template's questions to typed questions.
 func (s *Template) Decode() (map[string]decide.Question, error) {
 	out := make(map[string]decide.Question, len(s.Questions))
@@ -491,9 +515,10 @@ func (s *Template) Decode() (map[string]decide.Question, error) {
 			return nil, fmt.Errorf("question %q: %w", q.Key, err)
 		}
 		switch typed.(type) {
-		case *decide.NoulQuestion, *decide.ChoiceQuestion, *decide.ScoreQuestion:
+		case *decide.NoulQuestion, *decide.ChoiceQuestion, *decide.ScoreQuestion,
+			*decide.TextQuestion, *decide.NumberQuestion, *decide.DateQuestion, *decide.SpansQuestion:
 		default:
-			return nil, fmt.Errorf(`question %q has type %q; use "noul", "choice", or "score"`, q.Key, typed.QuestionType())
+			return nil, fmt.Errorf(`question %q has type %q; use "noul", "choice", "score", "text", "number", "date", or "spans"`, q.Key, typed.QuestionType())
 		}
 		out[q.Key] = typed
 	}
