@@ -23,8 +23,8 @@ type Position struct {
 	State string `json:"state"` // Checked, Failed, or None
 	// Start and End are byte offsets, end excluded, set when the position
 	// is checked. For text read from a file they count from the start of
-	// the file, reading CRLF as LF; otherwise they count in the string at
-	// Path.
+	// the file, so the file's bytes between them are the text as written,
+	// with its own line breaks; otherwise they count in the string at Path.
 	Start *int `json:"start,omitempty"`
 	End   *int `json:"end,omitempty"`
 	// Line is the file's line the value starts on, from 1, for text read
@@ -162,7 +162,7 @@ func checked(p *decide.Position, origin *source.Origin, text textState) Position
 	out := Position{State: Checked}
 	if origin != nil && text.ok && p.Path == text.path && end <= len(text.text) {
 		out.Line = origin.Line + strings.Count(text.text[:start], "\n")
-		start, end = start+origin.Offset, end+origin.Offset
+		start, end = origin.FileOffset(text.text, start), origin.FileOffset(text.text, end)
 	} else {
 		out.Path = p.Path
 	}

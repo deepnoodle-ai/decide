@@ -75,8 +75,9 @@ for each value, an object, and for passages, a list of them.
 ```
 
 `state` is `checked`, `failed` (the file holds other text there), or
-`none`. `start` and `end` are byte offsets in the file, end excluded,
-with a CRLF line ending counted as one byte; `line` counts from 1. For a
+`none`. `start` and `end` are byte offsets in the file, end excluded, so
+the file's bytes between them are the text as written; `line` counts
+from 1. For a
 record, `path` names the field the value is in, such as `/body`, and the
 offsets count in that field. A file judged in parts gives the value of
 the part with the highest Found, and joins the passages of every part.
