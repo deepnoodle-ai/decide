@@ -32,6 +32,7 @@ func TestMediaThroughBaseURL(t *testing.T) {
 		{backend.OpenAI, "", `{"model":"gpt-6-luna","answers":[{"type":"predicate","name":"ok","probability":0.9}]}`, false},
 		{backend.Gemini, "", `{"answers":{"ok":{"type":"noul","noul":0.9,"confidence":0.9}}}`, true},
 		{backend.TypeSafe, "", `{"answers":{"ok":{"noul":0.9}}}`, false},
+		{backend.Liquid, "", `{"answers":{"ok":{"noul":0.9}}}`, false},
 	} {
 		t.Run(string(p.provider), func(t *testing.T) {
 			var hits atomic.Int32
@@ -55,8 +56,8 @@ func TestMediaThroughBaseURL(t *testing.T) {
 				return err
 			}
 			err = ask(decide.Media{MIMEType: "image/png", Data: png})
-			if p.provider == backend.TypeSafe {
-				if !errors.Is(err, errors.ErrUnsupported) {
+			if p.provider == backend.TypeSafe || p.provider == backend.Liquid {
+				if !errors.Is(err, errors.ErrUnsupported) || !strings.Contains(err.Error(), string(p.provider)) {
 					t.Fatalf("image: err = %v", err)
 				}
 			} else if err != nil || !strings.Contains(body, base64.StdEncoding.EncodeToString(png)) {
