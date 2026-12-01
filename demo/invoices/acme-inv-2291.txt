@@ -1,0 +1,18 @@
+From: billing@acme-supplies.example
+Subject: Invoice INV-2291 for October
+
+Invoice number: INV-2291
+Seller: Acme Supplies Ltd, 12 Harbour Road, Leeds
+
+Bill to: Shop Co., 4 Mill Lane, York
+
+  20 x packing boxes (large)        180.00
+  5 x tape rolls                     45.00
+  Delivery                           15.00
+
+Subtotal: 240.00
+VAT (20%): 48.00
+Total due: 288.00 GBP
+
+Payment due by 14 November 2026.
+Pay by bank transfer to sort code 00-00-00, account 00000000.

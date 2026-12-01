@@ -39,6 +39,10 @@ func TestDemo(t *testing.T) {
 	out = h.run("", "run", "command-risk", "../commands.txt", "--dry-run")
 	contains(t, out.stdout, "11 lines")
 
+	// TestInvoiceFieldsOnTheDemo reads the values in these on a fake server.
+	out = h.run("", "run", "invoice-fields", "../invoices", "--dry-run")
+	contains(t, out.stdout, "3 files", "acme-inv-2291.txt", "northwind-0042.txt", "rechnung-2026-117.txt")
+
 	// setup.sh undoes change.diff to make the first commit.
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")

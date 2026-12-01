@@ -87,7 +87,7 @@ func (a *App) addRun(app *cli.App) {
 			cli.String("format", "f").Placeholder("FORMAT").Enum(formats...).Help(formatHelp),
 			cli.String("fail-on").Placeholder("WHEN").Enum("flagged", "matched").Help("Exit with code 2 if any item is flagged or matched, as you choose"),
 			cli.String("provider").Placeholder("NAME").Env("DECIDE_PROVIDER").Enum("typesafe", "liquid", "cloudflare", "openai", "gemini").
-				Help("Model provider: typesafe, liquid, cloudflare, openai, or gemini (default: typesafe, or for a media template, the first provider for its kind with a key set)"),
+				Help("Model provider: typesafe, liquid, cloudflare, openai, or gemini (default: typesafe; for a media template or one that reads values, the first provider that answers it with a key set)"),
 			cli.String("model", "m").Placeholder("MODEL").Env("DECIDE_MODEL").Help("Model name (default: the provider's default)"),
 			cli.Int("workers").Placeholder("N").Default(4).Help("How many requests to send at once (default 4, or 2 when a run has media files)"),
 			cli.Bool("yes", "y").Help(fmt.Sprintf("Don't ask before running more than %d items", confirmAbove)),
@@ -174,6 +174,14 @@ func (a *App) run(c *cli.Context) error {
 			return err
 		}
 	}
+	chosen := c.String("provider") != ""
+	if chosen {
+		// A provider the user chose that cannot answer the questions is
+		// reported before anything is read or sent.
+		if err := checkTypes(s, provider, model, true); err != nil {
+			return err
+		}
+	}
 	if c.Bool("dry-run") {
 		if format != "text" && format != "json" {
 			return cli.Errorf("--dry-run prints text or JSON, not --format %s", format)
@@ -182,6 +190,9 @@ func (a *App) run(c *cli.Context) error {
 	}
 
 	if err := mediaCredentials(c, s, provider); err != nil && a.envClient {
+		return err
+	}
+	if err := checkTypes(s, provider, model, chosen); err != nil {
 		return err
 	}
 	client, err := a.NewClient(provider, model)
@@ -229,6 +240,9 @@ func (a *App) run(c *cli.Context) error {
 	fmt.Fprintf(c.Stderr(), "%s\n", dim(fmt.Sprintf("Running %s on %s · %s %s", s.Name, found, provider, model)))
 	if hint := eachHint(found, c.String("each") != "", s.Each, paths); hint != "" {
 		fmt.Fprintln(c.Stderr(), dim(hint))
+	}
+	if note := mediaNote(s, found); note != "" {
+		fmt.Fprintln(c.Stderr(), dim(note))
 	}
 	fmt.Fprintln(c.Stderr())
 	return a.execute(c, run, client, workersFor(c, run.MediaItems > 0), format, failOn)
@@ -298,8 +312,16 @@ func mediaLimit(provider string, in template.Input) int64 {
 // defaults: TypeSafe, or for a media template the first provider that
 // takes its kind and has credentials set, or else the first that takes
 // it. The files never change the provider.
+//
+// A template that reads values takes the first provider with a key set
+// that answers every question type in it: Liquid, then Cloudflare's
+// Clairic when every question reads a value. With none, it keeps the
+// default, and checkTypes explains which key to set.
 func providerOf(c *cli.Context, s *template.Template) (provider, model string) {
 	provider = c.String("provider")
+	if provider == "" && s.ReadsValues() {
+		provider = valueProvider(s, c.String("model"))
+	}
 	if provider == "" {
 		provider = "typesafe"
 		if ok := mediaProviders[s.Input]; len(ok) > 0 {
@@ -315,6 +337,9 @@ func providerOf(c *cli.Context, s *template.Template) (provider, model string) {
 	model = c.String("model")
 	if model == "" {
 		model = defaultModels[provider]
+		if s.ReadsValues() {
+			model = valueModel(s, provider)
+		}
 	}
 	return provider, model
 }

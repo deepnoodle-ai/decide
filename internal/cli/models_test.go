@@ -303,7 +303,7 @@ func TestModelsCloudflareJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out.stdout), &got); err != nil {
 		t.Fatalf("%v: %q", err, out.stdout)
 	}
-	if got.Provider != "cloudflare" || got.Listed || got.Checked != "search models" || got.Default != "clef" || len(got.Models) != 2 || got.Models[0].Name != "clef" {
+	if got.Provider != "cloudflare" || got.Listed || got.Checked != "search models" || got.Default != "clef" || len(got.Models) != 4 || got.Models[0].Name != "clef" || got.Models[2].Name != "clairic" {
 		t.Fatalf("unexpected JSON: %+v", got)
 	}
 }

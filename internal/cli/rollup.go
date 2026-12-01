@@ -169,7 +169,8 @@ func partName(p *runs.Part) string {
 // question with a flag takes the answer of the part closest to being
 // flagged, so an item is flagged when any part is; a question with a
 // match takes the part closest to matching. Other answers are averaged,
-// weighted by the size of each part.
+// weighted by the size of each part. A value takes the part with the
+// highest Found, and passages are joined in file order; see combineValue.
 func combine(parts []runs.Result, m marks) item {
 	if it, ok := failure(parts); ok {
 		return it
@@ -196,8 +197,29 @@ func combine(parts []runs.Result, m marks) item {
 			it.Cached = append(it.Cached, key)
 		}
 	}
+	for _, p := range parts {
+		it.Passes += p.Passes
+	}
 	it.Answers = map[string]json.RawMessage{}
 	for key := range first.Answers {
+		if v, ok := decodeValue(first.Answers[key]); ok {
+			if !everyPartHas(parts, key) {
+				continue
+			}
+			raw, pos, where, ok := combineValue(parts, key, v.Type)
+			if !ok {
+				continue
+			}
+			it.Answers[key] = raw
+			if it.Positions == nil {
+				it.Positions = map[string]runs.Positions{}
+			}
+			it.Positions[key] = pos
+			if where != "" {
+				it.where[key] = where
+			}
+			continue
+		}
 		answers := make([]answer, 0, len(parts))
 		weights := make([]float64, 0, len(parts))
 		for _, p := range parts {
@@ -232,6 +254,16 @@ func combine(parts []runs.Result, m marks) item {
 		}
 	}
 	return it
+}
+
+// everyPartHas reports whether every part answered the question key.
+func everyPartHas(parts []runs.Result, key string) bool {
+	for _, p := range parts {
+		if _, ok := p.Answers[key]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // strength is how close an answer comes to meeting any of the conditions:
