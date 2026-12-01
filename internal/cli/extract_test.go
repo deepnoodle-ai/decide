@@ -816,6 +816,7 @@ func TestValueTemplatesOnMedia(t *testing.T) {
 	write("img-values", `"input":"image",`, `"who":{"type":"text","instructions":"Who?"}`)
 	write("img-mixed", `"input":"image",`, `"ok":{"type":"noul","instructions":"Readable?"},"who":{"type":"text","instructions":"Who?"}`)
 	write("img-spans", `"input":"image",`, `"pii":{"type":"spans","instructions":"Names"}`)
+	write("img-judge", `"input":"image",`, `"ok":{"type":"noul","instructions":"Is this a receipt?"}`)
 	write("pdf-values", `"input":"pdf",`, `"who":{"type":"text","instructions":"Who?"}`)
 	write("text-values", ``, `"who":{"type":"text","instructions":"Who?"}`)
 	os.WriteFile("scan.png", []byte(pngOf(t, 2, 2)), 0o644)
@@ -843,6 +844,14 @@ func TestValueTemplatesOnMedia(t *testing.T) {
 			want: []string{"img-spans finds passages in images, which only Cloudflare's Clairic does"}},
 		{name: "image, mixed questions", args: []string{"img-mixed", "scan.png"},
 			want: []string{"img-mixed asks yes-or-no, choice, or score questions and reads values from images, and no provider does both", "Split the template"}},
+		{name: "image mixed, dry run", args: []string{"img-mixed", "scan.png", "--dry-run"},
+			want: []string{"img-mixed asks yes-or-no, choice, or score questions and reads values from images, and no provider does both"}},
+		{name: "image judgments on Clairic", args: []string{"img-judge", "scan.png", "--provider", "cloudflare", "--model", "clairic"},
+			want: []string{"img-judge asks yes-or-no, choice, or score questions, and Cloudflare's clairic answers only text, number, date, and spans questions",
+				"Run it with --model clef, or without --model"},
+			not: []string{"liquid", "Liquid", "passages"}},
+		{name: "image judgments on Clairic, no --provider", cloudflare: true, args: []string{"img-judge", "scan.png", "--model", "clairic"},
+			want: []string{"Run it with --model clef, or without --model"}, not: []string{"liquid", "Liquid", "passages"}},
 		{name: "PDF values", args: []string{"pdf-values", "doc.pdf"},
 			want: []string{"pdf-values reads values from PDFs, and no provider does that yet"}},
 		{name: "text values on a named image", liquid: "lq", args: []string{"text-values", "scan.png"},

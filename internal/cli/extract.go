@@ -160,8 +160,12 @@ func cmpOr(a, b string) string {
 }
 
 // readsWhat says what a template's value questions do, such as "reads
-// values".
+// values", or what its judgment questions do when it has no value
+// questions.
 func readsWhat(s *template.Template) string {
+	if !s.ReadsValues() {
+		return "asks yes-or-no, choice, or score questions"
+	}
 	for _, t := range s.Types() {
 		if template.IsValueType(t) && t != "spans" {
 			return "reads values"
@@ -199,6 +203,21 @@ func checkTypes(s *template.Template, provider, model string, chosen bool) error
 			}
 		}
 		return e.Hint("Run it with --provider cloudflare --model clairic, and set\n  " + exportLine("cloudflare"))
+	}
+	if s.Input.Media() && !s.ReadsValues() {
+		// Judgments about media: Liquid reads text only, so the hint
+		// names the providers that read the media and answer judgments.
+		e := cli.Errorf("%s asks yes-or-no, choice, or score questions, and %s answers only text, number, date, and spans questions",
+			s.Name, modelName(provider, model))
+		if provider == "cloudflare" {
+			return e.Hint("Run it with --model " + defaultModels["cloudflare"] + ", or without --model")
+		}
+		ps := mediaTakers(s, s.Input)
+		flags := make([]string, len(ps))
+		for i, p := range ps {
+			flags[i] = "--provider " + p
+		}
+		return e.Hint("Run it with " + orJoin(flags, "or"))
 	}
 	if !chosen {
 		e := cli.Errorf("%s %s, which %s does not answer", s.Name, readsWhat(s), providerNames[provider])
