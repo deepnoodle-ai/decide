@@ -94,7 +94,7 @@ func encodeRequest(req *decide.Request) ([]byte, error) {
 			}
 			q.Criteria = criteria
 		default:
-			return nil, fmt.Errorf("%w: gemini supports noul, choice, and score questions", errors.ErrUnsupported)
+			return nil, fmt.Errorf("%w: gemini does not answer %q questions (questions[%q]); it answers noul, choice, and score", errors.ErrUnsupported, wire.Type, key)
 		}
 		if strings.TrimSpace(q.Instructions) == "" {
 			return nil, invalid("question instructions must not be empty")

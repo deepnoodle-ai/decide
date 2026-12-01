@@ -156,6 +156,8 @@ func TestRejectsRequestsTheAPICannotTake(t *testing.T) {
 	decide.Ask(badKey, "has space", decide.Noul("A?"))
 	emptyLevel := decide.NewRequest("hello")
 	decide.Ask(emptyLevel, "s", decide.Score("How?", "low", " "))
+	extract := decide.NewRequest("hello")
+	extract.Questions["name"] = &decide.RawQuestion{Type: "text", JSON: json.RawMessage(`{"type":"text","instructions":"Name?"}`)}
 	image := decide.NewRequest("hello", decide.WithRequestExtra("images", []string{"data:image/png;base64,AA=="}))
 	decide.Ask(image, "a", decide.Noul("A?"))
 	for name, tc := range map[string]struct {
@@ -167,10 +169,14 @@ func TestRejectsRequestsTheAPICannotTake(t *testing.T) {
 		"key":            {badKey, decide.ErrInvalidRequest},
 		"empty level":    {emptyLevel, decide.ErrInvalidRequest},
 		"data URL image": {image, decide.ErrInvalidRequest},
+		"text question":  {extract, errors.ErrUnsupported},
 	} {
 		if _, err := client.SystemOne(context.Background(), tc.req); !errors.Is(err, tc.want) {
 			t.Errorf("%s: got %v, want %v", name, err, tc.want)
 		}
+	}
+	if _, err := client.SystemOne(context.Background(), extract); err == nil || !strings.Contains(err.Error(), `"text" questions (questions["name"])`) {
+		t.Errorf("unsupported type not named: %v", err)
 	}
 	if calls.Load() != 0 {
 		t.Fatalf("%d invalid requests were sent", calls.Load())
