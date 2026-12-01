@@ -18,8 +18,8 @@
 // translates both ways. A text question is a text field, number a number
 // field with its unit, date a date field, and spans a list of text with
 // max as max_items. A number answer's unit is Clairic's, and Clairic gives
-// none, so the question's unit is not copied into the answer. A question member Clairic has no option for wraps
-// errors.ErrUnsupported. Clairic's instructions are strings, so other
+// none, so the question's unit is not copied into the answer. A question
+// member Clairic has no option for wraps errors.ErrUnsupported. Clairic's instructions are strings, so other
 // instructions are sent as their JSON text. Clairic reads only a string
 // state, and its field names start with an ASCII letter or '_' and have at
 // most 64 characters.
