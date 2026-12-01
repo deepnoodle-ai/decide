@@ -134,14 +134,22 @@ func noMediaTaker(s *template.Template, kind template.Input) error {
 	if len(mediaTakers(s, kind)) > 0 {
 		return nil
 	}
-	what := source.MediaPlural(kind)
 	if kind == template.Image {
-		return cli.Errorf("%s asks yes-or-no, choice, or score questions and reads values from %s, and no provider does both", s.Name, what).
+		return cli.Errorf("%s asks yes-or-no, choice, or score questions and %s, and no provider does both", s.Name, readsFrom(s, kind)).
 			Hint("Cloudflare's Clairic reads values from images, and answers only text, number, date, and spans questions.\n" +
 				"Split the template: one with only those questions, run with --provider cloudflare --model clairic,\nand one with the rest.")
 	}
-	return cli.Errorf("%s %s from %s, and no provider does that yet", s.Name, readsWhat(s), what).
+	return cli.Errorf("%s %s, and no provider does that yet", s.Name, readsFrom(s, kind)).
 		Hint("Cloudflare's Clairic reads values from images. Save each page as a PNG or JPEG,\nand run a template with only text, number, date, and spans questions on it.")
+}
+
+// readsFrom says what s does with a kind of media, such as "reads values
+// from images" or "finds passages in PDFs".
+func readsFrom(s *template.Template, kind template.Input) string {
+	if what := readsWhat(s); what == "finds passages" {
+		return what + " in " + source.MediaPlural(kind)
+	}
+	return "reads values from " + source.MediaPlural(kind)
 }
 
 func cmpOr(a, b string) string {
@@ -177,10 +185,21 @@ func modelName(provider, model string) string {
 // otherwise decide found no provider with a key that answers them all.
 func checkTypes(s *template.Template, provider, model string, chosen bool) error {
 	types := s.Types()
-	if answersAll(provider, model, types) {
+	values := onlyValues(s)
+	media := s.Input.Media() && values
+	if answersAll(provider, model, types) && (!media || slices.Contains(mediaTakers(s, s.Input), provider)) {
 		return nil
 	}
-	values := onlyValues(s)
+	if media {
+		// Liquid reads text only, so Clairic is the one provider left.
+		e := cli.Errorf("%s %s, which only Cloudflare's Clairic does", s.Name, readsFrom(s, s.Input))
+		if provider == "cloudflare" {
+			if _, err := credentials("cloudflare", false); err == nil {
+				return e.Hint("Run it with --model clairic")
+			}
+		}
+		return e.Hint("Run it with --provider cloudflare --model clairic, and set\n  " + exportLine("cloudflare"))
+	}
 	if !chosen {
 		e := cli.Errorf("%s %s, which %s does not answer", s.Name, readsWhat(s), providerNames[provider])
 		var b strings.Builder

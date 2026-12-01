@@ -172,12 +172,12 @@ func providerHint(s *template.Template, kind template.Input) string {
 	ps := mediaTakers(s, kind)
 	if len(ps) == 0 {
 		if kind == template.Image {
-			return "No provider reads values from images and answers yes-or-no, choice, or score questions too.\nRun it on text."
+			return fmt.Sprintf("No provider %s and answers yes-or-no, choice, or score questions too.\nRun %s on text instead.", readsFrom(s, kind), s.Name)
 		}
-		return fmt.Sprintf("No provider reads values from %s yet.", source.MediaPlural(kind))
+		return fmt.Sprintf("No provider %s yet.", readsFrom(s, kind))
 	}
 	if s.ReadsValues() && kind == template.Image {
-		return "Images that " + s.Name + " reads values from run on Cloudflare's Clairic.\nRun it with --provider cloudflare --model clairic"
+		return "Run it with --provider cloudflare --model clairic, which " + readsFrom(s, kind) + "."
 	}
 	names := make([]string, len(ps))
 	flags := make([]string, len(ps))
@@ -426,6 +426,9 @@ func mediaCredentials(c *cli.Context, s *template.Template, provider string) err
 		return nil
 	}
 	e := cli.Errorf("%s reads %s, which TypeSafe does not take", s.Name, source.MediaPlural(s.Input))
+	if s.ReadsValues() {
+		e = cli.Errorf("%s %s, which only Cloudflare's Clairic does", s.Name, readsFrom(s, s.Input))
+	}
 	var b strings.Builder
 	if len(ok) == 1 {
 		fmt.Fprintf(&b, "Set a key for %s, which does:\n", providerNames[ok[0]])

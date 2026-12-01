@@ -815,6 +815,7 @@ func TestValueTemplatesOnMedia(t *testing.T) {
 	}
 	write("img-values", `"input":"image",`, `"who":{"type":"text","instructions":"Who?"}`)
 	write("img-mixed", `"input":"image",`, `"ok":{"type":"noul","instructions":"Readable?"},"who":{"type":"text","instructions":"Who?"}`)
+	write("img-spans", `"input":"image",`, `"pii":{"type":"spans","instructions":"Names"}`)
 	write("pdf-values", `"input":"pdf",`, `"who":{"type":"text","instructions":"Who?"}`)
 	write("text-values", ``, `"who":{"type":"text","instructions":"Who?"}`)
 	os.WriteFile("scan.png", []byte(pngOf(t, 2, 2)), 0o644)
@@ -822,6 +823,7 @@ func TestValueTemplatesOnMedia(t *testing.T) {
 
 	tests := []struct {
 		name, liquid string
+		cloudflare   bool
 		args         []string
 		want         []string
 		not          []string
@@ -829,7 +831,16 @@ func TestValueTemplatesOnMedia(t *testing.T) {
 		{name: "image values, no key", args: []string{"img-values", "scan.png"},
 			want: []string{"Set a key for Cloudflare, which does:"}, not: []string{"OpenAI", "Gemini"}},
 		{name: "image values, a Liquid key", liquid: "lq", args: []string{"img-values", "scan.png"},
-			want: []string{"Set a key for Cloudflare, which does:"}, not: []string{"Liquid reads text only"}},
+			want: []string{"img-values reads values from images, which only Cloudflare's Clairic does", "Set a key for Cloudflare, which does:"},
+			not:  []string{"TypeSafe"}},
+		{name: "image values on OpenAI", args: []string{"img-values", "scan.png", "--provider", "openai"},
+			want: []string{"Run it with --provider cloudflare --model clairic"}, not: []string{"liquid", "Liquid"}},
+		{name: "image values on Liquid", args: []string{"img-values", "scan.png", "--provider", "liquid"},
+			want: []string{"img-values reads values from images, which only Cloudflare's Clairic does"}, not: []string{"LIQUID_API_KEY"}},
+		{name: "image values on another Cloudflare model", cloudflare: true, args: []string{"img-values", "scan.png", "--model", "llava"},
+			want: []string{"Run it with --model clairic"}, not: []string{"liquid", "LIQUID", "set"}},
+		{name: "image passages", args: []string{"img-spans", "scan.png"},
+			want: []string{"img-spans finds passages in images, which only Cloudflare's Clairic does"}},
 		{name: "image, mixed questions", args: []string{"img-mixed", "scan.png"},
 			want: []string{"img-mixed asks yes-or-no, choice, or score questions and reads values from images, and no provider does both", "Split the template"}},
 		{name: "PDF values", args: []string{"pdf-values", "doc.pdf"},
@@ -842,6 +853,10 @@ func TestValueTemplatesOnMedia(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("LIQUID_API_KEY", tt.liquid)
+			if tt.cloudflare {
+				t.Setenv("CLOUDFLARE_AUTH_TOKEN", "cf")
+				t.Setenv("CLOUDFLARE_ACCOUNT_ID", "acct")
+			}
 			out := runReal(append([]string{"run"}, tt.args...)...)
 			if out.code != 1 {
 				t.Fatalf("exit %d, want 1: %s%s", out.code, out.stdout, out.stderr)

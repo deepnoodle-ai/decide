@@ -47,7 +47,8 @@ Get started:
 Set TYPESAFE_API_KEY before your first run. Templates that read images,
 PDFs, audio, or video need a Cloudflare, OpenAI, or Gemini key instead.
 Templates that read values, such as invoice-fields, need LIQUID_API_KEY,
-or a Cloudflare key when every question reads a value.`
+or a Cloudflare key when every question reads a value. Values from images
+need Cloudflare's Clairic.`
 
 // Run executes the command line and returns the exit code.
 func (a *App) Run(ctx context.Context, args []string) int {
