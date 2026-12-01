@@ -558,6 +558,33 @@ func extKind(path string) (kind template.Input, sent bool) {
 	return "", false
 }
 
+// NamedKind says which kind of media a file the user named is, by its
+// extension and then by its first bytes, or "" for none, for a folder,
+// stdin, or a file it cannot read.
+func NamedKind(path string) template.Input {
+	if path == "-" {
+		return ""
+	}
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return ""
+	}
+	if kind, _ := extKind(path); kind != "" {
+		return kind
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	head := make([]byte, 512)
+	n, _ := io.ReadFull(f, head)
+	if !isBinary(head[:n]) {
+		return ""
+	}
+	return sniffMedia(head[:n])
+}
+
 // mediaKind says which kind of media a file is, by its extension and then
 // by its first bytes, or "" for none.
 func mediaKind(path string, head []byte) template.Input {

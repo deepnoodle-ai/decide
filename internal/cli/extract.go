@@ -97,6 +97,9 @@ func valueProvider(s *template.Template, model string) string {
 		return p
 	}
 	for _, p := range valueProviders {
+		if s.Input.Media() && !slices.Contains(mediaProviders[s.Input], p.provider) {
+			continue // Liquid reads text only
+		}
 		m := cmpOr(model, valueModel(s, p.provider))
 		if _, err := credentials(p.provider, false); err != nil {
 			continue
@@ -108,6 +111,47 @@ func valueProvider(s *template.Template, model string) string {
 	return ""
 }
 
+// mediaTakers lists the providers that take a kind of media file and
+// answer every question type in s, the default first. For a template that
+// reads values from images, that is Cloudflare's Clairic alone.
+func mediaTakers(s *template.Template, kind template.Input) []string {
+	ps := mediaProviders[kind]
+	if !s.ReadsValues() {
+		return ps
+	}
+	var out []string
+	for _, p := range ps {
+		if answersAll(p, valueModel(s, p), s.Types()) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// noMediaTaker explains that no provider reads a kind of media file and
+// answers every question in s. It returns nil when one does.
+func noMediaTaker(s *template.Template, kind template.Input) error {
+	if len(mediaTakers(s, kind)) > 0 {
+		return nil
+	}
+	if kind == template.Image {
+		return cli.Errorf("%s asks yes-or-no, choice, or score questions and %s, and no provider does both", s.Name, readsFrom(s, kind)).
+			Hint("Cloudflare's Clairic reads values from images, and answers only text, number, date, and spans questions.\n" +
+				"Split the template: one with only those questions, run with --provider cloudflare --model clairic,\nand one with the rest.")
+	}
+	return cli.Errorf("%s %s, and no provider does that yet", s.Name, readsFrom(s, kind)).
+		Hint("Cloudflare's Clairic reads values from images. Save each page as a PNG or JPEG,\nand run a template with only text, number, date, and spans questions on it.")
+}
+
+// readsFrom says what s does with a kind of media, such as "reads values
+// from images" or "finds passages in PDFs".
+func readsFrom(s *template.Template, kind template.Input) string {
+	if what := readsWhat(s); what == "finds passages" {
+		return what + " in " + source.MediaPlural(kind)
+	}
+	return "reads values from " + source.MediaPlural(kind)
+}
+
 func cmpOr(a, b string) string {
 	if a != "" {
 		return a
@@ -116,8 +160,12 @@ func cmpOr(a, b string) string {
 }
 
 // readsWhat says what a template's value questions do, such as "reads
-// values".
+// values", or what its judgment questions do when it has no value
+// questions.
 func readsWhat(s *template.Template) string {
+	if !s.ReadsValues() {
+		return "asks yes-or-no, choice, or score questions"
+	}
 	for _, t := range s.Types() {
 		if template.IsValueType(t) && t != "spans" {
 			return "reads values"
@@ -141,10 +189,42 @@ func modelName(provider, model string) string {
 // otherwise decide found no provider with a key that answers them all.
 func checkTypes(s *template.Template, provider, model string, chosen bool) error {
 	types := s.Types()
-	if answersAll(provider, model, types) {
+	values := onlyValues(s)
+	media := s.Input.Media() && values
+	if answersAll(provider, model, types) && (!media || slices.Contains(mediaTakers(s, s.Input), provider)) {
 		return nil
 	}
-	values := onlyValues(s)
+	// A model of another provider, such as --model clairic with OpenAI,
+	// says so first, since the messages below describe the model in use.
+	if owner := modelProvider(model); owner != "" && owner != provider {
+		return cli.Errorf("%s is a model of %s, not %s", clean(model), providerNames[owner], providerNames[provider]).
+			Hint(fmt.Sprintf("Run it with --provider %s --model %s", owner, clean(model)))
+	}
+	if media {
+		// Liquid reads text only, so Clairic is the one provider left.
+		e := cli.Errorf("%s %s, which only Cloudflare's Clairic does", s.Name, readsFrom(s, s.Input))
+		if provider == "cloudflare" {
+			if _, err := credentials("cloudflare", false); err == nil {
+				return e.Hint("Run it with --model clairic")
+			}
+		}
+		return e.Hint("Run it with --provider cloudflare --model clairic, and set\n  " + exportLine("cloudflare"))
+	}
+	if s.Input.Media() && !s.ReadsValues() {
+		// Judgments about media: Liquid reads text only, so the hint
+		// names the providers that read the media and answer judgments.
+		e := cli.Errorf("%s asks yes-or-no, choice, or score questions, and %s answers only text, number, date, and spans questions",
+			s.Name, modelName(provider, model))
+		if provider == "cloudflare" {
+			return e.Hint("Run it with --model " + defaultModels["cloudflare"] + ", or without --model")
+		}
+		ps := mediaTakers(s, s.Input)
+		flags := make([]string, len(ps))
+		for i, p := range ps {
+			flags[i] = "--provider " + p
+		}
+		return e.Hint("Run it with " + orJoin(flags, "or"))
+	}
 	if !chosen {
 		e := cli.Errorf("%s %s, which %s does not answer", s.Name, readsWhat(s), providerNames[provider])
 		var b strings.Builder
@@ -157,10 +237,6 @@ func checkTypes(s *template.Template, provider, model string, chosen bool) error
 		}
 		b.WriteString("To check your data first without a key, add --dry-run.")
 		return e.Hint(b.String())
-	}
-	if owner := modelProvider(model); owner != "" && owner != provider {
-		return cli.Errorf("%s is a model of %s, not %s", clean(model), providerNames[owner], providerNames[provider]).
-			Hint(fmt.Sprintf("Run it with --provider %s --model %s", owner, clean(model)))
 	}
 	have := typesOf(provider, model)
 	var e *cli.CommandError

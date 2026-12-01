@@ -112,7 +112,7 @@ func explain(s *template.Template, provider string, err error, list bool) (label
 	switch {
 	case errors.As(err, &notRead):
 		label = clean(notRead.Label)
-		hints = []string{providerHint(notRead.Kind)}
+		hints = []string{providerHint(s, notRead.Kind)}
 		if notRead.Format != nil {
 			// A new format alone would not help on this provider, so
 			// the format fix comes second.
@@ -133,10 +133,10 @@ func explain(s *template.Template, provider string, err error, list bool) (label
 		return label, reason, []string{formatHint(format, list, false)}, true
 	case errors.As(err, &large):
 		return clean(large.Label), fmt.Sprintf("%s, and %s takes %s files up to %s", source.HumanBytes(large.Size),
-			providerNames[provider], source.MediaName(large.Input), source.HumanBytes(large.Limit)), []string{largerHint(provider, large.Input)}, true
+			providerNames[provider], source.MediaName(large.Input), source.HumanBytes(large.Limit)), []string{largerHint(s, provider, large.Input)}, true
 	case errors.As(err, &pixels):
 		return clean(pixels.Label), fmt.Sprintf("%d×%d pixels, and %s takes images up to %d megapixels",
-			pixels.Width, pixels.Height, providerNames[provider], pixels.Limit/1_000_000), []string{pixelsHint(provider, pixels.Limit)}, true
+			pixels.Width, pixels.Height, providerNames[provider], pixels.Limit/1_000_000), []string{pixelsHint(s, provider, pixels.Limit)}, true
 	case errors.As(err, &unsupported):
 		return clean(unsupported.Label), fmt.Sprintf("not an image, audio, video, or PDF file, and %s reads %s",
 			s.Name, source.MediaPlural(unsupported.Input)), []string{"See the templates that read text with: decide templates"}, true
@@ -166,10 +166,19 @@ func readsText(provider string, kind template.Input) string {
 	return orJoin(kinds, "and") + ", not " + source.MediaPlural(kind)
 }
 
-// providerHint names the providers that read a kind of media file, and
-// how to choose one.
-func providerHint(kind template.Input) string {
-	ps := mediaProviders[kind]
+// providerHint names the providers that read a kind of media file and
+// answer the template's questions, and how to choose one.
+func providerHint(s *template.Template, kind template.Input) string {
+	ps := mediaTakers(s, kind)
+	if len(ps) == 0 {
+		if kind == template.Image {
+			return fmt.Sprintf("No provider %s and answers yes-or-no, choice, or score questions too.\nRun %s on text instead.", readsFrom(s, kind), s.Name)
+		}
+		return fmt.Sprintf("No provider %s yet.", readsFrom(s, kind))
+	}
+	if s.ReadsValues() && kind == template.Image {
+		return "Run it with --provider cloudflare --model clairic, which " + readsFrom(s, kind) + "."
+	}
 	names := make([]string, len(ps))
 	flags := make([]string, len(ps))
 	for i, p := range ps {
@@ -223,13 +232,16 @@ func invalidHint(s *template.Template, in template.Input) string {
 
 // pixelsHint names the providers that take larger images than provider,
 // and the other way: a smaller image.
-func pixelsHint(provider string, most int64) string {
+func pixelsHint(s *template.Template, provider string, most int64) string {
 	var names, flags []string
-	for _, p := range mediaProviders[template.Image] {
+	for _, p := range mediaTakers(s, template.Image) {
 		if p != provider {
 			names = append(names, providerNames[p])
 			flags = append(flags, "--provider "+p)
 		}
+	}
+	if len(names) == 0 {
+		return fmt.Sprintf("Resize it to %d megapixels or fewer.", most/1_000_000)
 	}
 	return fmt.Sprintf("%s take larger images.\nRun it with %s, or resize it to %d megapixels or fewer.",
 		orJoin(names, "and"), orJoin(flags, "or"), most/1_000_000)
@@ -263,7 +275,13 @@ func namedMediaHint(s *template.Template, provider string, skipped *source.Skipp
 			kinds = append(kinds, source.MediaPlural(k))
 		}
 	}
-	provider = readerOf(provider, kindSet)
+	provider = readerOf(s, provider, kindSet)
+	if provider == "" {
+		return "" // no provider would answer them
+	}
+	if s.ReadsValues() && provider == "cloudflare" {
+		provider += " --model clairic"
+	}
 	more := ""
 	if len(globs) > shown {
 		more = fmt.Sprintf("\nThat is %d of %d folders and extensions; name the rest the same way.", shown, len(globs))
@@ -273,12 +291,12 @@ func namedMediaHint(s *template.Template, provider string, skipped *source.Skipp
 		s.Name, orJoin(kinds, "and"), s.Name, clean(strings.Join(globs, " ")), provider, more)
 }
 
-// readerOf returns provider when it reads every kind, or else the first
-// provider that does.
-func readerOf(provider string, kinds []template.Input) string {
+// readerOf returns provider when it reads every kind and answers s, or
+// else the first provider that does, or "" when none does.
+func readerOf(s *template.Template, provider string, kinds []template.Input) string {
 	readsAll := func(p string) bool {
 		for _, k := range kinds {
-			if !slices.Contains(mediaProviders[k], p) {
+			if !slices.Contains(mediaTakers(s, k), p) {
 				return false
 			}
 		}
@@ -292,7 +310,7 @@ func readerOf(provider string, kinds []template.Input) string {
 			return p
 		}
 	}
-	return "gemini"
+	return ""
 }
 
 // shellQuote quotes a path for a POSIX shell when it holds anything but
@@ -330,10 +348,10 @@ func textHint(label string) string {
 
 // largerHint names the providers that take larger media files than
 // provider does, and how to choose one, or "" when none does.
-func largerHint(provider string, in template.Input) string {
+func largerHint(s *template.Template, provider string, in template.Input) string {
 	limit := mediaLimit(provider, in)
 	var larger []string
-	for _, p := range mediaProviders[in] {
+	for _, p := range mediaTakers(s, in) {
 		if mediaLimit(p, in) > limit {
 			larger = append(larger, p)
 		}
@@ -376,9 +394,9 @@ func skippedHint(s *template.Template, opts source.Options, provider string) str
 	switch {
 	case opts.Skipped == nil:
 	case opts.Skipped.TooLarge > 0:
-		return largerHint(provider, s.Input)
+		return largerHint(s, provider, s.Input)
 	case opts.Skipped.Pixels > 0:
-		return pixelsHint(provider, opts.Media[template.Image].MaxPixels)
+		return pixelsHint(s, provider, opts.Media[template.Image].MaxPixels)
 	}
 	return ""
 }
@@ -400,7 +418,7 @@ func orJoin(words []string, conj string) string {
 // provider decide chose: why not TypeSafe, and which keys work. It returns
 // nil when --provider chose the provider or its key is set.
 func mediaCredentials(c *cli.Context, s *template.Template, provider string) error {
-	ok := mediaProviders[s.Input]
+	ok := mediaTakers(s, s.Input)
 	if len(ok) == 0 || c.String("provider") != "" {
 		return nil
 	}
@@ -408,6 +426,9 @@ func mediaCredentials(c *cli.Context, s *template.Template, provider string) err
 		return nil
 	}
 	e := cli.Errorf("%s reads %s, which TypeSafe does not take", s.Name, source.MediaPlural(s.Input))
+	if s.ReadsValues() {
+		e = cli.Errorf("%s %s, which only Cloudflare's Clairic does", s.Name, readsFrom(s, s.Input))
+	}
 	var b strings.Builder
 	if len(ok) == 1 {
 		fmt.Fprintf(&b, "Set a key for %s, which does:\n", providerNames[ok[0]])

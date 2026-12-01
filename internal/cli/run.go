@@ -162,6 +162,21 @@ func (a *App) run(c *cli.Context) error {
 	}
 	changes := false
 	opts.Changes = func() { changes = true }
+	if s.Input.Media() {
+		// No provider can run it, whatever the data.
+		if err := noMediaTaker(s, s.Input); err != nil {
+			return err
+		}
+	} else if s.ReadsValues() {
+		// Nor a media file named for a text template, before any key is
+		// asked for.
+		for _, p := range paths {
+			if k := source.NamedKind(p); k != "" && len(mediaTakers(s, k)) == 0 {
+				return cli.Errorf("%s is %s, and no provider can answer %s about it", clean(p), source.MediaNoun(k), s.Name).
+					Hint(providerHint(s, k))
+			}
+		}
+	}
 	provider, model := providerOf(c, s)
 	opts.Media = mediaOptions(provider)
 	opts.Provider = providerNames[provider]
@@ -270,8 +285,8 @@ var mediaProviders = map[template.Input][]string{
 
 // checkMediaProvider says when a template's media need another provider.
 func checkMediaProvider(s *template.Template, provider string) error {
-	ok := mediaProviders[s.Input]
-	if !s.Input.Media() || slices.Contains(ok, provider) {
+	ok := mediaTakers(s, s.Input)
+	if !s.Input.Media() || slices.Contains(ok, provider) || len(ok) == 0 {
 		return nil
 	}
 	names := ok[0]
@@ -324,7 +339,7 @@ func providerOf(c *cli.Context, s *template.Template) (provider, model string) {
 	}
 	if provider == "" {
 		provider = "typesafe"
-		if ok := mediaProviders[s.Input]; len(ok) > 0 {
+		if ok := mediaTakers(s, s.Input); len(ok) > 0 {
 			provider = ok[0]
 			for _, p := range ok {
 				if _, err := credentials(p, false); err == nil {

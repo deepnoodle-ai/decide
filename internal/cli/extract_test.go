@@ -800,3 +800,98 @@ func TestMediaNoteNamesKindsTheProviderTakes(t *testing.T) {
 		t.Errorf("liquid: %q", got)
 	}
 }
+
+// A template that reads values from media files runs only on a provider
+// that takes the files and answers every question: Cloudflare's Clairic
+// for images with only value questions, and none otherwise. Hints name
+// only such providers, and Liquid, which reads text only, is not chosen.
+func TestValueTemplatesOnMedia(t *testing.T) {
+	clearProviderEnv(t)
+	t.Setenv("DECIDE_HOME", t.TempDir())
+	t.Chdir(t.TempDir())
+	write := func(name, input, questions string) {
+		os.MkdirAll(".decide/templates/"+name, 0o755)
+		os.WriteFile(".decide/templates/"+name+"/template.json", []byte(`{"name":"`+name+`","description":"d",`+input+`"questions":{`+questions+`}}`), 0o644)
+	}
+	write("img-values", `"input":"image",`, `"who":{"type":"text","instructions":"Who?"}`)
+	write("img-mixed", `"input":"image",`, `"ok":{"type":"noul","instructions":"Readable?"},"who":{"type":"text","instructions":"Who?"}`)
+	write("img-spans", `"input":"image",`, `"pii":{"type":"spans","instructions":"Names"}`)
+	write("img-judge", `"input":"image",`, `"ok":{"type":"noul","instructions":"Is this a receipt?"}`)
+	write("pdf-values", `"input":"pdf",`, `"who":{"type":"text","instructions":"Who?"}`)
+	write("text-values", ``, `"who":{"type":"text","instructions":"Who?"}`)
+	os.WriteFile("scan.png", []byte(pngOf(t, 2, 2)), 0o644)
+	os.WriteFile("doc.pdf", []byte("%PDF-1.4\n"), 0o644)
+
+	tests := []struct {
+		name, liquid string
+		cloudflare   bool
+		openai       bool
+		args         []string
+		want         []string
+		not          []string
+	}{
+		{name: "image values, no key", args: []string{"img-values", "scan.png"},
+			want: []string{"Set a key for Cloudflare, which does:"}, not: []string{"OpenAI", "Gemini"}},
+		{name: "image values, a Liquid key", liquid: "lq", args: []string{"img-values", "scan.png"},
+			want: []string{"img-values reads values from images, which only Cloudflare's Clairic does", "Set a key for Cloudflare, which does:"},
+			not:  []string{"TypeSafe"}},
+		{name: "image values on OpenAI", args: []string{"img-values", "scan.png", "--provider", "openai"},
+			want: []string{"Run it with --provider cloudflare --model clairic"}, not: []string{"liquid", "Liquid"}},
+		{name: "image values on Liquid", args: []string{"img-values", "scan.png", "--provider", "liquid"},
+			want: []string{"img-values reads values from images, which only Cloudflare's Clairic does"}, not: []string{"LIQUID_API_KEY"}},
+		{name: "image values on another Cloudflare model", cloudflare: true, args: []string{"img-values", "scan.png", "--model", "llava"},
+			want: []string{"Run it with --model clairic"}, not: []string{"liquid", "LIQUID", "set"}},
+		{name: "image passages", args: []string{"img-spans", "scan.png"},
+			want: []string{"img-spans finds passages in images, which only Cloudflare's Clairic does"}},
+		{name: "image, mixed questions", args: []string{"img-mixed", "scan.png"},
+			want: []string{"img-mixed asks yes-or-no, choice, or score questions and reads values from images, and no provider does both", "Split the template"}},
+		{name: "image mixed, dry run", args: []string{"img-mixed", "scan.png", "--dry-run"},
+			want: []string{"img-mixed asks yes-or-no, choice, or score questions and reads values from images, and no provider does both"}},
+		{name: "image judgments on Clairic", args: []string{"img-judge", "scan.png", "--provider", "cloudflare", "--model", "clairic"},
+			want: []string{"img-judge asks yes-or-no, choice, or score questions, and Cloudflare's clairic answers only text, number, date, and spans questions",
+				"Run it with --model clef, or without --model"},
+			not: []string{"liquid", "Liquid", "passages"}},
+		{name: "image judgments on Clairic, no --provider", cloudflare: true, args: []string{"img-judge", "scan.png", "--model", "clairic"},
+			want: []string{"Run it with --model clef, or without --model"}, not: []string{"liquid", "Liquid", "passages"}},
+		{name: "image judgments, clairic on OpenAI", args: []string{"img-judge", "scan.png", "--provider", "openai", "--model", "clairic"},
+			want: []string{"clairic is a model of Cloudflare, not OpenAI", "Run it with --provider cloudflare --model clairic"},
+			not:  []string{"answers only text"}},
+		{name: "image judgments, clairic with an OpenAI key", openai: true, args: []string{"img-judge", "scan.png", "--model", "clairic"},
+			want: []string{"clairic is a model of Cloudflare, not OpenAI", "Run it with --provider cloudflare --model clairic"},
+			not:  []string{"answers only text"}},
+		{name: "PDF values", args: []string{"pdf-values", "doc.pdf"},
+			want: []string{"pdf-values reads values from PDFs, and no provider does that yet"}},
+		{name: "text values on a named image", liquid: "lq", args: []string{"text-values", "scan.png"},
+			want: []string{"Run it with --provider cloudflare --model clairic"}, not: []string{"OpenAI", "Gemini"}},
+		{name: "invoice-fields on a named image, no key", args: []string{"invoice-fields", "scan.png"},
+			want: []string{"scan.png is an image, and no provider can answer invoice-fields about it", "Run invoice-fields on text instead."},
+			not:  []string{"LIQUID_API_KEY"}},
+		{name: "text values on a named PDF, no key", args: []string{"text-values", "doc.pdf"},
+			want: []string{"doc.pdf is a PDF, and no provider can answer text-values about it", "No provider reads values from PDFs yet."},
+			not:  []string{"export"}},
+		{name: "invoice-fields on a named image", liquid: "lq", args: []string{"invoice-fields", "scan.png"},
+			want: []string{"No provider reads values from images and answers yes-or-no"}, not: []string{"--provider"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("LIQUID_API_KEY", tt.liquid)
+			if tt.cloudflare {
+				t.Setenv("CLOUDFLARE_AUTH_TOKEN", "cf")
+				t.Setenv("CLOUDFLARE_ACCOUNT_ID", "acct")
+			}
+			if tt.openai {
+				t.Setenv("OPENAI_API_KEY", "sk")
+			}
+			out := runReal(append([]string{"run"}, tt.args...)...)
+			if out.code != 1 {
+				t.Fatalf("exit %d, want 1: %s%s", out.code, out.stdout, out.stderr)
+			}
+			contains(t, out.stderr, tt.want...)
+			for _, s := range tt.not {
+				if strings.Contains(out.stderr, s) {
+					t.Errorf("stderr mentions %q:\n%s", s, out.stderr)
+				}
+			}
+		})
+	}
+}

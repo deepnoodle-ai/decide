@@ -1,6 +1,6 @@
 # Attach a file the same way on every provider
 
-Status: Draft
+Status: Shipped in #109
 PRD PR: #107  Implementation PR: #109  Updated: 2026-11-12
 
 ## Problem

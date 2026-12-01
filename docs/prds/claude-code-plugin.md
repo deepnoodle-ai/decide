@@ -1,6 +1,6 @@
 # A second opinion for Claude Code, from decide
 
-Status: Draft
+Status: Shipped in #45
 PRD PR: none (one PR with the build)  Implementation PR: #45  Updated: 2026-10-03
 
 ## Problem

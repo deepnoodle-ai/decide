@@ -9,6 +9,7 @@ values in one request, so set `LIQUID_API_KEY` first. An item that is not
 an invoice, or that has no total or no due date, is flagged. Add
 `--details` to see a total or date as written, such as `1 234,50 EUR`.
 
-For invoice PDFs, use `invoice-check`. To read values from a PDF or
-image, write a template with only text, number, and date questions and
-run it with `--provider cloudflare --model clairic`.
+For invoice PDFs, use `invoice-check`. To read values from an image of
+an invoice, write a template with only text, number, and date questions
+and run it with `--provider cloudflare --model clairic`. decide does not
+yet send PDFs to Clairic.
