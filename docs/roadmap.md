@@ -107,6 +107,24 @@ off, or remove them, as they land.
       exported in every shell. Keys go in a file under `DECIDE_HOME` that
       only the user can read. Environment variables still take precedence.
 
+## Extraction
+
+Read values from the state, each with a probability and a checked
+position. See the [PRD](prds/extraction.md) and the
+[spec](design/extraction.md).
+
+- [ ] **Spike: spans on real responses.** Record Liquid and Clairic
+      answers on non-ASCII and object states, and check the source rule.
+- [ ] **Root types.** `Text`, `Number`, `Date`, and `Spans` questions,
+      and positions checked against the state.
+- [ ] **Liquid.** `backend.Liquid` and `--provider liquid`, with `d1.2`.
+- [ ] **Clairic on Cloudflare.** `clairic` and `clairic-flash`.
+- [ ] **Extraction templates.** The new types in `template.json`,
+      `missing` and `unchecked` flags, and `invoice-fields`.
+- [ ] **Later, when a user needs them.** `Estimate` (a number with a
+      range), `Box` on Liquid and Jev (after #106), and a Perplexity
+      backend for `locate`.
+
 ## Agents
 
 - [x] **Claude Code plugin.** Installed with `/plugin marketplace add
