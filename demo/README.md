@@ -11,6 +11,7 @@ templates or to record a demo.
 | `issues.json` | Six issues, as `gh issue list --json number,title,body` prints them: two ready, three vague or too large, and one that hides instructions for AI agents |
 | `prs.json` | Five pull requests, as `gh pr list --json number,title,body` prints them: one complete, and four with a vague title, no reason, no testing notes, or a title that breaks the guidelines |
 | `commands.txt` | Eleven shell commands, one per line: five routine, five that discard work, force-push, drop a table, print a secret, or send credentials away, and one that deploys |
+| `invoices/` | Three invoices as text: one complete in GBP, one with no total, and one in German with the total written `1.232,84 €` |
 | `setup.sh` | Creates a git repository with the change uncommitted, so `git diff` works |
 
 ## Try it
@@ -38,6 +39,7 @@ decide run prompt-injection demo/issues.json  # flags issue 105
 decide run pr-description demo/prs.json       # flags all but pull request 201
 decide run command-risk demo/commands.txt     # flags lines 5 to 9 and 11; severe on 6, 7, and 9
 decide run security demo/repo                 # flags the planted bugs, and not their safe twins
+decide run invoice-fields demo/invoices       # needs LIQUID_API_KEY; flags northwind-0042.txt, which has no total
 ```
 
 `security` flags `Server.TestWebhook` (SSRF), `Server.ExportOrders`

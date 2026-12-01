@@ -1,12 +1,12 @@
 ---
 title: Templates
-description: The twelve built-in templates, what each one asks and flags, and how to write your own.
+description: The thirteen built-in templates, what each one asks and flags, and how to write your own.
 ---
 
 import Template from '../../../components/Template.astro';
 
 A template is a set of questions that decide asks about each item. decide
-has twelve built in. `decide templates` lists them with your own, and
+has thirteen built in. `decide templates` lists them with your own, and
 `decide templates show NAME` explains one. To change what a built-in
 template asks or where it flags, copy it with
 `decide templates new NAME --from TEMPLATE`.
@@ -25,6 +25,12 @@ sets the line yourself. See [flags and matches](#flags-and-matches).
 ## `invoice-check`
 
 <Template name="invoice-check" />
+
+## `invoice-fields`
+
+<Template name="invoice-fields" />
+
+See [read values from invoices](/recipes/#read-values-from-invoices).
 
 ## `pr-description`
 
@@ -141,6 +147,36 @@ A `score` question lists its levels in order, lowest first:
 }
 ```
 
+### Questions that read values
+
+Four more types read from the item instead of judging it:
+
+| Type | Reads | Options |
+| --- | --- | --- |
+| `text` | one value as written, such as an invoice number | |
+| `number` | one number, such as a total; `1 234,50 EUR` reads as 1234.5 | `"unit"`, such as `"EUR"` |
+| `date` | one date, given as `2026-04-03` | |
+| `spans` | every passage that matches, such as each penalty clause | `"max"`, 1 to 64 |
+
+```json
+"total": {
+  "type": "number",
+  "instructions": "The total amount due, including tax",
+  "unit": "EUR"
+}
+```
+
+Each value comes with Found, the probability that it is in the item at
+all. Under 50%, the value is missing. A number or date that is found but
+can't be read, such as `12O0,00`, is unreadable, and keeps the text as
+written. decide checks each position the provider gives against the item,
+and shows the line it starts on. See [values](/reference/output/#values).
+
+Liquid answers values and judgments in one request. Cloudflare's Clairic
+answers values only, so a template for it has only these four types. With
+no `--provider`, decide picks the first of them with a key set; see
+[question types each provider answers](/reference/providers/#question-types-each-provider-answers).
+
 ### Flags and matches
 
 `flags` says which answers need attention, by question:
@@ -159,6 +195,12 @@ A `score` question lists its levels in order, lowest first:
 | `choice` | an option name | that option is 60% or more likely |
 | `noul` or `choice` | `"yes >= 80%"` | that answer is at least as likely as you say |
 | `score` | `"<= 1.5"`, `">= 3"`, `"< 2"`, `"> 2"` | the score passes the line |
+| `text`, `number`, `date` | `"missing"` | Found is under 50% |
+| `text`, `number`, `date` | `"found < 80%"`, `"found >= 99%"` | Found passes the line |
+| `number`, `date` | `"unreadable"` | found, but not readable as a number or date |
+| `number` | `"> 10000"`, `"<= 0"` | the number passes the line |
+| `spans` | `"missing"` | no passage was found |
+| any of these four | `"unchecked"` | the provider gave a position, and the item holds other text there |
 
 Score levels count from 0. In the `clarity` example above, `"<= 0.5"` flags
 text that is closer to Confusing than to Understandable.

@@ -131,7 +131,7 @@ annotations on a pull request. See
 [items](https://decide.deepnoodle.ai/reference/items/) and
 [output](https://decide.deepnoodle.ai/reference/output/).
 
-## Twelve templates, built in
+## Thirteen templates, built in
 
 A template is a set of questions in a few lines of JSON. The built-in
 ones come with tuned wording and flag thresholds, so you don't have to
@@ -151,6 +151,19 @@ work out what "risky" means before lunch.
 | `command-risk` | Could this shell command destroy work or leak secrets? |
 | `receipt-quality` | Is this a readable receipt? (image) |
 | `invoice-check` | Is this a complete, paid invoice? (PDF, Gemini only) |
+| `invoice-fields` | What are the invoice number, seller, total, and due date? (Liquid only) |
+
+A template can also read values: text, a number, a date, or every
+passage that matches. Each value comes with how likely it is to be there
+and the line it came from, which decide checks against the file:
+
+```
+invoices/acme-inv-2291.txt
+  invoice   yes     97%
+  number    INV-2291  99%  line 2
+  total     288 GBP  99%  line 15
+  due       2026-11-14  99%  line 17
+```
 
 Need a different question? `decide templates new NAME --from TEMPLATE`
 copies a template for you to edit. See
@@ -158,18 +171,21 @@ copies a template for you to edit. See
 watch them catch something? The [demo](demo/README.md) is a small
 repository with planted problems.
 
-## Four decision models, one set of commands
+## Five providers, one set of commands
 
-Jev is the default. Switch with `--provider cloudflare`, `openai`, or
-`gemini`, or set `DECIDE_PROVIDER` once. The commands and templates
-stay the same.
+Jev is the default. Switch with `--provider liquid`, `cloudflare`,
+`openai`, or `gemini`, or set `DECIDE_PROVIDER` once. The commands and
+templates stay the same. A template that reads values runs on Liquid, or
+on Clairic when it asks nothing else.
 
-| Provider | Model | Reads |
-| --- | --- | --- |
-| [Jev](https://docs.typesafe.ai/introduction) by TypeSafe | `jev-latest` | text |
-| [Clef](https://developers.cloudflare.com/workers-ai/models/clef/) by Cloudflare | `clef`, `clef-flash` | text, images |
-| [GPT-6 Luna](https://developers.openai.com/api/docs/guides/decisions) by OpenAI | `gpt-6-luna` | text, images |
-| [Gemini Decision](https://aistudio.google.com/docs/decisions-api) by Google | `gemini-decision-1` | text, images, audio, video, PDFs |
+| Provider | Model | Reads | Answers |
+| --- | --- | --- | --- |
+| [Jev](https://docs.typesafe.ai/introduction) by TypeSafe | `jev-latest` | text | judgments |
+| [d1](https://docs.liquid.ai/lfm/models/d1) by Liquid | `d1.2` | text | judgments and values |
+| [Clef](https://developers.cloudflare.com/workers-ai/models/clef/) by Cloudflare | `clef`, `clef-flash` | text, images | judgments |
+| [Clairic](https://developers.cloudflare.com/workers-ai/models/clairic/) by Cloudflare | `clairic`, `clairic-flash` | text, images | values |
+| [GPT-6 Luna](https://developers.openai.com/api/docs/guides/decisions) by OpenAI | `gpt-6-luna` | text, images | judgments |
+| [Gemini Decision](https://aistudio.google.com/docs/decisions-api) by Google | `gemini-decision-1` | text, images, audio, video, PDFs | judgments |
 
 The [providers page](https://decide.deepnoodle.ai/reference/providers/)
 lists keys, file formats, and size limits, and shows how to point

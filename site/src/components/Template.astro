@@ -32,7 +32,15 @@ const Readme = readmes[`${dir}/README.md`]?.Content;
 
 // The question's first sentence, which is what it asks.
 const asks = (q: Question) => q.instructions.match(/^.*?[?.](?=\s|$)/)?.[0] ?? q.instructions;
-const kinds: Record<string, string> = { noul: 'yes or no', choice: 'one of', score: 'a score' };
+const kinds: Record<string, string> = {
+	noul: 'yes or no',
+	choice: 'one of',
+	score: 'a score',
+	text: 'text read from it',
+	number: 'a number read from it',
+	date: 'a date read from it',
+	spans: 'the passages that match',
+};
 const rule = (c?: Condition) => (c === undefined ? undefined : Array.isArray(c) ? c.join(' or ') : c);
 const options = (q: Question) =>
 	q.criteria === undefined ? undefined : Array.isArray(q.criteria) ? q.criteria.map((l, i) => `${i}: ${l}`) : Object.keys(q.criteria);

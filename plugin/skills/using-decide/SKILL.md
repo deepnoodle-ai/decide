@@ -12,6 +12,14 @@ a probability. There are three kinds of question:
 - `choice`: which one of several options fits.
 - `score`: where the item falls on a scale of levels, lowest first.
 
+A template can also read values from each item: `text`, `number` (with
+an optional `"unit"`), `date`, or `spans`, every passage that matches.
+Each value comes with `found`, the probability that it is there, and the
+line it came from. Values need Liquid (`LIQUID_API_KEY`), which answers
+them with judgments in one request, or Cloudflare's Clairic
+(`--model clairic`) for a template of values only. Jev, Clef, OpenAI,
+and Gemini answer judgments only.
+
 ## Pick the tool
 
 - **The judge tool** (`mcp__decide__judge`), when the items are text already
@@ -37,7 +45,15 @@ decide runs view --top 20 --json                   # the 20 nearest their flags,
 
 Add `--dry-run` to see what would be asked without calling the model. With
 `--json`, each line has `answers`, one per question, with `noul`, `choice`
-and `probabilities`, or `score`.
+and `probabilities`, or `score`. A value's answer has `found` and its
+value (`text`, `number`, or `date`); under 0.5 it is missing. Its checked
+place in the file is in `positions`, beside the answers, with `line`.
+
+`decide run invoice-fields invoices` reads the invoice number, seller,
+total, currency, and due date from each text file, and flags a missing
+total or due date. Its flags take `"missing"`, `"found < 80%"`,
+`"unreadable"`, `"unchecked"`, and for a number, a comparison such as
+`"> 10000"`.
 
 ## Images, PDFs, audio, and video
 

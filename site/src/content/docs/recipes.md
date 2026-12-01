@@ -1,6 +1,6 @@
 ---
 title: Recipes
-description: Workflows and scripts to copy, for CI systems, git hooks, issues, spreadsheets, and media files.
+description: Workflows and scripts to copy, for CI systems, git hooks, issues, spreadsheets, media files, and invoices.
 ---
 
 Workflows and scripts to copy into CI, git hooks, and issue trackers. The
@@ -181,6 +181,58 @@ See [Images, audio, video, and PDFs](/reference/items/#images-audio-video-and-pd
 for the rules, and
 [Files each provider reads](/reference/providers/#files-each-provider-reads)
 for formats and size limits.
+
+## Read values from invoices
+
+`invoice-fields` asks whether each text file is an invoice and reads its
+invoice number, seller, total, currency, and due date, in one request to
+Liquid. Try it on the invoices in this repository's
+[demo](https://github.com/deepnoodle-ai/decide/tree/main/demo/invoices):
+
+```sh
+export LIQUID_API_KEY=...
+decide run invoice-fields demo/invoices --fail-on flagged
+```
+
+```text
+invoices/acme-inv-2291.txt
+  invoice   yes     97%
+  number    INV-2291  99%  line 2
+  seller    Acme Supplies Ltd  99%  line 5
+  total     288 GBP  99%  line 15
+  currency  GBP     99%  line 15
+  due       2026-11-14  99%  line 17
+
+invoices/northwind-0042.txt
+  invoice   yes     97%
+  number    NW-0042  99%  line 2
+  seller    Northwind Print  99%  line 6
+! total     missing
+  currency  missing
+  due       2026-12-15  99%  line 15
+```
+
+The invoice with no total is flagged, so `--fail-on flagged` exits with
+code 2. Each line number is checked: decide finds the text the value
+was read from at that place in the file. Add `--details` to see a total
+or date as written, such as `1.232,84 €`, and `--format csv` for a
+spreadsheet with a value, Found, and line column for each question.
+
+To read other values, copy the template and change its questions:
+
+```sh
+decide templates new contract-terms --from invoice-fields
+```
+
+A template of `text`, `number`, `date`, and `spans` questions only also
+runs on Cloudflare's Clairic, which reads images too:
+
+```sh
+decide run contract-terms scans/*.png --provider cloudflare --model clairic
+```
+
+Positions in images are not checked. See
+[questions that read values](/reference/templates/#questions-that-read-values).
 
 ## Export results to a spreadsheet
 

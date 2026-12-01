@@ -37,6 +37,13 @@ templates:
 
   Set `CLOUDFLARE_BASE_URL` to send requests somewhere other than Workers AI.
 
+  With the same credentials, `--model clairic` (or `clairic-flash`, in
+  early preview) runs [Clairic](https://developers.cloudflare.com/workers-ai/models/clairic/),
+  which reads values and answers no judgment questions. It bills the
+  item once per pass, and answers each `text` question in its own pass;
+  `--details` shows the passes. It gives positions for text and passages,
+  not for numbers and dates.
+
 - **GPT-6 Luna** by [OpenAI](https://developers.openai.com/api/docs/guides/decisions),
   with the `gpt-6-luna` model, through the Decisions API, which is in beta.
   It takes images of up to 50 MiB each. Set `OPENAI_BASE_URL` to send
@@ -102,3 +109,31 @@ name, and a media template takes only media files; see
 [Items](/reference/items/#images-audio-video-and-pdfs). A provider that
 can't read a file you name stops the run before anything is sent, and the
 error names the providers that do.
+
+## Question types each provider answers
+
+Every provider answers judgments: `noul`, `choice`, and `score`. Only
+two read [values](/reference/templates/#questions-that-read-values):
+`text`, `number`, `date`, and `spans`.
+
+| Provider | Judgments | Values |
+| --- | --- | --- |
+| Jev | yes | no |
+| d1.2 | yes | yes, in the same request |
+| Clef | yes | no |
+| Clairic | no | yes |
+| GPT-6 Luna | yes | no |
+| Gemini Decision | yes | no |
+
+For a template that reads values, decide uses `--provider`, then
+`DECIDE_PROVIDER`, then the first of these with a key set that answers
+every question in it: Liquid, then Cloudflare with the `clairic` model,
+which needs a template of values only. decide never splits a template's
+questions across providers. With no such key, or a provider that can't
+answer, the run stops before anything is sent and says which key to
+set:
+
+```text
+Error: invoice-fields reads values, and OpenAI answers only yes-or-no, choice, and score questions
+Hint: Run it with --provider liquid, and set LIQUID_API_KEY
+```

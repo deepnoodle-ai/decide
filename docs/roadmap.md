@@ -115,12 +115,17 @@ position. See the [PRD](prds/extraction.md) and the
 
 - [ ] **Spike: spans on real responses.** Record Liquid and Clairic
       answers on non-ASCII and object states, and check the source rule.
-- [ ] **Root types.** `Text`, `Number`, `Date`, and `Spans` questions,
+- [x] **Root types.** `Text`, `Number`, `Date`, and `Spans` questions,
       and positions checked against the state.
 - [x] **Liquid.** `backend.Liquid` and `--provider liquid`, with `d1.2`.
-- [ ] **Clairic on Cloudflare.** `clairic` and `clairic-flash`.
-- [ ] **Extraction templates.** The new types in `template.json`,
+- [x] **Clairic on Cloudflare.** `clairic` and `clairic-flash`.
+- [x] **Extraction templates.** The new types in `template.json`,
       `missing` and `unchecked` flags, and `invoice-fields`.
+- [ ] **A recording of `invoice-fields`.** `site/tapes/invoice-fields.tape`
+      is written; record it with `LIQUID_API_KEY` set, then show it in the
+      recipe.
+- [ ] **PDFs on Clairic.** Clairic takes up to four PDFs; the Cloudflare
+      transport sends images only.
 - [ ] **Later, when a user needs them.** `Estimate` (a number with a
       range), `Box` on Liquid and Jev (after #106), and a Perplexity
       backend for `locate`.

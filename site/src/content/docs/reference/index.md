@@ -29,6 +29,10 @@ Each question has one of three types, and its answer has a probability:
 | `choice` | which one of several options fits | `queue  billing  91%` |
 | `score` | where something falls on a scale | `maintainability  ━━━━━━━━────  2.7 of 4  Clear responsibilities…` |
 
+A template can also read values from each item. A value is shown with
+Found, how likely it is to be there, and the line it starts on:
+`number  INV-2291  99%  line 2`. See [values](/reference/output/#values).
+
 Some templates flag the answers that need attention, such as a file that is
 probably risky. A flagged answer is red and marked with `!`, an answer
 close to being flagged is yellow, and the others are green. When a run has
@@ -72,7 +76,7 @@ Add `--details` to see the probability of every option, or choose another
 | [Items](/reference/items/) | what one item is in each kind of data, and choosing what to read |
 | [Diffs](/reference/diffs/) | judging what changed, by hunk, function, file, or line |
 | [Templates](/reference/templates/) | the built-in templates, and writing your own |
-| [Providers](/reference/providers/) | Jev, Clef, GPT-6 Luna, Gemini Decision, and your own service |
+| [Providers](/reference/providers/) | Jev, Liquid d1, Clef, Clairic, GPT-6 Luna, Gemini Decision, and your own service |
 | [Output formats](/reference/output/) | JSON, CSV, Markdown, and GitHub annotations |
 | [The answer cache](/reference/cache/) | when decide asks again, and when it doesn't |
 | [Use decide from an agent](/reference/agents/) | running a template from an agent, reading typed JSON, and keeping the policy in your code |
