@@ -161,7 +161,10 @@ func (a *SpansAnswer) UnmarshalJSON(data []byte) error {
 			return fmt.Errorf("decide: spans answer: passage %d: %w", i, err)
 		}
 		if isMissing(p.Found) {
-			continue // not in the state, as a missing value
+			// Not in the state, as a missing value. The provider's count
+			// included it, so MarshalJSON counts the kept passages.
+			delete(v.Extra, "count")
+			continue
 		}
 		v.Passages = append(v.Passages, p)
 	}
@@ -256,7 +259,8 @@ func (a *DateAnswer) MarshalJSON() ([]byte, error) {
 }
 
 // MarshalJSON writes the wire form of a spans answer. "count" is taken
-// from Extra, or is the number of passages.
+// from Extra, or is the number of passages. Decoding removes the
+// provider's count when it drops a passage.
 func (a *SpansAnswer) MarshalJSON() ([]byte, error) {
 	w := newObjectWriter()
 	w.field("type", typeSpans)

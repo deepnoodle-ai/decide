@@ -93,11 +93,21 @@ func TestSpansDropPassagesUnderHalf(t *testing.T) {
 	decide.Ask(req, "names", decide.Spans("Every name."))
 	body := `{"answers":{"names":{"type":"spans","spans":[
 		{"text":"Rachel","span":[5,11],"found":0.9},
-		{"text":"Sam","span":[15,18],"found":0.1}]}}}`
+		{"text":"Sam","span":[15,18],"found":0.1}],"count":2}}}`
 	resp := decodeWith(t, req, []byte(body))
 	a := resp.Answers["names"].(*decide.SpansAnswer)
 	if len(a.Passages) != 1 || a.Passages[0].Text != "Rachel" || !a.Passages[0].Position.Checked() {
 		t.Fatalf("passages = %+v, want only Rachel", a.Passages)
+	}
+	// The provider's count included the dropped passage; the JSON counts
+	// the kept one.
+	b, err := json.Marshal(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out struct{ Count int }
+	if err := json.Unmarshal(b, &out); err != nil || out.Count != 1 {
+		t.Fatalf("count = %d, want 1: %s", out.Count, b)
 	}
 }
 
