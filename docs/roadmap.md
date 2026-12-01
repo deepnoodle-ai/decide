@@ -117,7 +117,7 @@ position. See the [PRD](prds/extraction.md) and the
       answers on non-ASCII and object states, and check the source rule.
 - [ ] **Root types.** `Text`, `Number`, `Date`, and `Spans` questions,
       and positions checked against the state.
-- [ ] **Liquid.** `backend.Liquid` and `--provider liquid`, with `d1.2`.
+- [x] **Liquid.** `backend.Liquid` and `--provider liquid`, with `d1.2`.
 - [ ] **Clairic on Cloudflare.** `clairic` and `clairic-flash`.
 - [ ] **Extraction templates.** The new types in `template.json`,
       `missing` and `unchecked` flags, and `invoice-fields`.

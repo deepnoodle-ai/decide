@@ -1,9 +1,9 @@
 ---
 title: Providers
-description: The four decision models decide runs on, and how to point it at your own service.
+description: The five decision models decide runs on, and how to point it at your own service.
 ---
 
-decide runs on four decision models, through the same commands and
+decide runs on five decision models, through the same commands and
 templates:
 
 - **Jev** by [TypeSafe](https://docs.typesafe.ai/introduction), the
@@ -11,6 +11,18 @@ templates:
 
   ```sh
   export TYPESAFE_API_KEY=...
+  ```
+
+- **d1.2** by [Liquid AI](https://docs.liquid.ai/lfm/models/d1), with the
+  `d1.2` model, or `d1.2-ultra`. Liquid's API is the Jev API at another
+  address, so it answers the same questions. decide sends it text only.
+  Create a key in [Liquid Console](https://console.liquid.ai/dashboard/api-keys).
+  Set `LIQUID_BASE_URL` to send requests somewhere other than
+  `https://api.liquid.ai/decisions`.
+
+  ```sh
+  export LIQUID_API_KEY=...
+  export DECIDE_PROVIDER=liquid
   ```
 
 - **Clef** by [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/models/clef/),
@@ -68,6 +80,7 @@ Every provider reads text. Only some read images, audio, video, and PDFs:
 | Provider | Images | Audio | Video | PDFs |
 | --- | --- | --- | --- | --- |
 | Jev | no | no | no | no |
+| d1.2 | no | no | no | no |
 | Clef | yes | no | no | no |
 | GPT-6 Luna | yes | no | no | no |
 | Gemini Decision | yes | yes | yes | yes |
