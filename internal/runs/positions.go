@@ -155,6 +155,21 @@ func locate(in input, state json.RawMessage, media []decide.Media, questions map
 	return out
 }
 
+// notGiven makes every position "none", keeping how many passages each
+// answer has.
+func notGiven(positions map[string]Positions) map[string]Positions {
+	for key, p := range positions {
+		if p.Value != nil {
+			p.Value = &Position{State: None}
+		}
+		for i := range p.Passages {
+			p.Passages[i] = Position{State: None}
+		}
+		positions[key] = p
+	}
+	return positions
+}
+
 // checked converts a checked position to offsets in the file and a line,
 // when it lies in the text of a file, or keeps its path otherwise.
 func checked(p *decide.Position, origin *source.Origin, text textState) Position {

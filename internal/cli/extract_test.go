@@ -6,6 +6,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/deepnoodle-ai/decide"
@@ -51,34 +53,35 @@ var demoInvoices = map[string]map[string]fakeValue{
 	},
 }
 
-// renderState renders a flat object of strings as Liquid counts it: with
-// 2-space indentation, members in order, and no HTML escaping.
-func renderState(t *testing.T, state json.RawMessage) string {
-	t.Helper()
-	dec := json.NewDecoder(bytes.NewReader(state))
-	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
-		t.Fatalf("state is not an object: %s", state)
+// asciiQuote quotes s as Python's json.dumps does by default: every
+// character past ASCII as a \u escape.
+func asciiQuote(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch {
+		case r == '"' || r == '\\':
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		case r == '\n':
+			b.WriteString(`\n`)
+		case r < 0x20 || r > 0x7f:
+			for _, u := range utf16.Encode([]rune{r}) {
+				fmt.Fprintf(&b, `\u%04x`, u)
+			}
+		default:
+			b.WriteRune(r)
+		}
 	}
-	quote := func(s string) string {
-		var b bytes.Buffer
-		enc := json.NewEncoder(&b)
-		enc.SetEscapeHTML(false)
-		enc.Encode(s)
-		return strings.TrimSpace(b.String())
-	}
-	var members []string
-	for dec.More() {
-		k, _ := dec.Token()
-		v, _ := dec.Token()
-		s, _ := v.(string)
-		members = append(members, "  "+quote(k.(string))+": "+quote(s))
-	}
-	return "{\n" + strings.Join(members, ",\n") + "\n}"
+	b.WriteByte('"')
+	return b.String()
 }
 
-// liquidAnswer answers a question the way Liquid does: the value with its
-// span in code points of the rendered state, and the path of the string it
-// lies in. A string state is counted as it is.
+// liquidAnswer answers a question the way Liquid might: the value with its
+// span in code points of the state. A string state is counted as it is.
+// An object state, a flat record of strings, is counted in a rendering
+// unlike decide's, as Python's json.dumps(state, indent=2) writes it, and
+// the span is of the text's last occurrence in the member that holds it.
 func liquidAnswer(t *testing.T, state any, q decide.Question, v fakeValue, ok bool) decide.Answer {
 	t.Helper()
 	typ := q.QuestionType()
@@ -97,17 +100,26 @@ func liquidAnswer(t *testing.T, state any, q decide.Question, v fakeValue, ok bo
 			wire["span"] = []int{start, start + utf8.RuneCountInString(v.text)}
 		}
 	} else {
-		rendered := renderState(t, state.(json.RawMessage))
-		var b bytes.Buffer
-		enc := json.NewEncoder(&b)
-		enc.SetEscapeHTML(false)
-		enc.Encode(v.text)
-		encoded := strings.Trim(strings.TrimSpace(b.String()), `"`)
-		content := strings.Index(rendered, `"content": "`) + len(`"content": "`)
-		if i := strings.Index(rendered[content:], encoded); i >= 0 {
-			start := utf8.RuneCountInString(rendered[:content+i])
-			wire["span"] = []int{start, start + utf8.RuneCountInString(encoded)}
-			wire["path"] = "/content"
+		dec := json.NewDecoder(bytes.NewReader(state.(json.RawMessage)))
+		if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+			t.Fatalf("state is not an object: %s", state)
+		}
+		rendered := "{"
+		encoded := strings.Trim(asciiQuote(v.text), `"`)
+		for i := 0; dec.More(); i++ {
+			k, _ := dec.Token()
+			val, _ := dec.Token()
+			str, _ := val.(string)
+			if i > 0 {
+				rendered += ","
+			}
+			rendered += "\n  " + asciiQuote(k.(string)) + ": "
+			if j := strings.LastIndex(asciiQuote(str), encoded); j >= 0 && strings.Contains(str, v.text) {
+				start := len(rendered) + j // the rendering is ASCII, so bytes are code points
+				wire["span"] = []int{start, start + len(encoded)}
+				wire["path"] = "/" + k.(string)
+			}
+			rendered += asciiQuote(str)
 		}
 	}
 	switch typ {
@@ -209,6 +221,13 @@ func TestInvoiceFieldsOnTheDemo(t *testing.T) {
 	if n := len(server.Requests()); n != 3 {
 		t.Fatalf("%d requests, want 3: one per invoice, judgment and values together", n)
 	}
+	// A template that reads values sends a file's text as a string, so
+	// positions count in the text alone.
+	for _, req := range server.Requests() {
+		if _, ok := req.Request.State.(string); !ok {
+			t.Fatalf("state %T, want the file's text", req.Request.State)
+		}
+	}
 
 	// Answers from the cache get their positions as fresh ones do.
 	out = runReal("run", "invoice-fields", invoices)
@@ -258,7 +277,7 @@ func TestInvoiceFieldsOnTheDemo(t *testing.T) {
 				}
 				continue
 			}
-			if p == nil || p.State != runs.Checked || p.Start == nil || p.Path != "" || a.Path != "/content" || len(a.Span) != 2 {
+			if p == nil || p.State != runs.Checked || p.Start == nil || p.Path != "" || a.Path != "" || len(a.Span) != 2 {
 				t.Fatalf("%s %s: position %+v, answer %s", it.Source, key, p, it.Answers[key])
 			}
 			if got := string(file[*p.Start:*p.End]); got != *a.Text {
@@ -467,11 +486,7 @@ func TestValuesInParts(t *testing.T) {
 		"penalties": {"type":"spans","instructions":"Each fee or penalty clause"}},
 		"flags": {"court": "missing"}}`)
 	h.server.Respond(func(req *decide.Request) (*decide.Response, error) {
-		state := req.State.(json.RawMessage)
-		var obj struct {
-			Content string `json:"content"`
-		}
-		json.Unmarshal(state, &obj)
+		state := req.State.(string)
 		answers := map[string]decide.Answer{
 			"court":     liquidAnswer(t, state, req.Questions["court"], fakeValue{}, false),
 			"fee":       liquidAnswer(t, state, req.Questions["fee"], fakeValue{text: "Late fee: 5%", found: 0.3}, true),
@@ -479,7 +494,7 @@ func TestValuesInParts(t *testing.T) {
 			"penalties": decidetest.MissingAnswer(req.Questions["penalties"]),
 		}
 		for _, clause := range []string{"Late fee: 5%", "Penalty: 2%"} {
-			if strings.Contains(obj.Content, clause) {
+			if strings.Contains(state, clause) {
 				// A passage is placed like a text value.
 				var p map[string]any
 				located, _ := json.Marshal(liquidAnswer(t, state, decide.Text("?"), fakeValue{text: clause, found: 0.95}, true))
@@ -489,10 +504,10 @@ func TestValuesInParts(t *testing.T) {
 				answers["penalties"], _ = decide.DecodeAnswer(b)
 			}
 		}
-		if strings.Contains(obj.Content, "Late fee: 5%") {
+		if strings.Contains(state, "Late fee: 5%") {
 			answers["fee"] = liquidAnswer(t, state, req.Questions["fee"], fakeValue{text: "Late fee: 5%", found: 0.9}, true)
 		}
-		if strings.Contains(obj.Content, "Penalty: 2%") {
+		if strings.Contains(state, "Penalty: 2%") {
 			answers["rate"] = liquidAnswer(t, state, req.Questions["rate"], fakeValue{text: "2%", value: 2.0}, true)
 		}
 		return &decide.Response{Answers: answers}, nil
@@ -567,7 +582,7 @@ func TestValueFlags(t *testing.T) {
 		"none": {"type":"spans","instructions":"?"}},
 		"flags": {"ref": "found < 80%", "ghost": "unchecked", "total": "unreadable", "big": "> 10000", "small": "> 10000", "due": "missing", "none": "missing"}}`)
 	h.server.Respond(func(req *decide.Request) (*decide.Response, error) {
-		state := req.State.(json.RawMessage)
+		state := req.State.(string)
 		answers := map[string]decide.Answer{
 			"ref":   liquidAnswer(t, state, req.Questions["ref"], fakeValue{text: "A-1", found: 0.7}, true),
 			"big":   liquidAnswer(t, state, req.Questions["big"], fakeValue{text: "Ref", value: 12000.0}, true),
@@ -576,7 +591,7 @@ func TestValueFlags(t *testing.T) {
 			"none":  decidetest.MissingAnswer(req.Questions["none"]),
 		}
 		// The quoted text is nowhere in the file, so its position fails.
-		ghost, _ := json.Marshal(map[string]any{"type": "text", "text": "Ghost", "span": []int{1, 6}, "path": "/content", "found": 0.9})
+		ghost, _ := json.Marshal(map[string]any{"type": "text", "text": "Ghost", "span": []int{1, 6}, "found": 0.9})
 		answers["ghost"], _ = decide.DecodeAnswer(ghost)
 		total := liquidAnswer(t, state, req.Questions["total"], fakeValue{text: "12O0,00", value: nil}, true)
 		answers["total"] = total
@@ -602,6 +617,60 @@ func TestValueFlags(t *testing.T) {
 	out = h.run("", "templates", "show", "checks")
 	contains(t, out.stdout, "found is under 80%", "its position does not hold the text", "the value is found but unreadable",
 		"the number is above 10000", "the value is missing")
+}
+
+// A record goes as an object, and a provider may count in a rendering
+// unlike decide's. A text that occurs more than once is then placed at the
+// occurrence nearest the provider's offset. A CRLF file's positions are
+// byte offsets in the file as it is.
+func TestPositionsInRecordsAndCRLFFiles(t *testing.T) {
+	clearProviderEnv(t)
+	h := setup(t)
+	t.Setenv("LIQUID_API_KEY", "test-key")
+	body := "Preis 5 € für Müller, Straße 4 — Summe 10 €"
+	line, _ := json.Marshal(map[string]string{"id": "r1", "body": body})
+	h.write("rows.jsonl", string(line)+"\n")
+	h.write("bill.txt", "Ref A-1\r\nTotal: 12\r\nDue X-9\r\n")
+	h.write(".decide/templates/sign/template.json", `{"name":"sign","description":"d","questions":{
+		"currency": {"type":"text","instructions":"The currency of the sum"}}}`)
+	h.server.Respond(func(req *decide.Request) (*decide.Response, error) {
+		text := "€"
+		if s, ok := req.State.(string); ok && strings.Contains(s, "X-9") {
+			text = "X-9"
+		}
+		a := liquidAnswer(t, req.State, req.Questions["currency"], fakeValue{text: text}, true)
+		return &decide.Response{Answers: map[string]decide.Answer{"currency": a}}, nil
+	})
+	type item struct {
+		Answers   map[string]json.RawMessage `json:"answers"`
+		Positions map[string]runs.Positions  `json:"positions"`
+	}
+	out := h.run("", "run", "sign", "rows.jsonl", "--json")
+	if out.code != 0 {
+		t.Fatalf("exit %d: %s", out.code, out.stderr)
+	}
+	var rec item
+	if err := json.Unmarshal([]byte(out.stdout), &rec); err != nil {
+		t.Fatalf("%s: %v", out.stdout, err)
+	}
+	p := rec.Positions["currency"].Value
+	if want := strings.LastIndex(body, "€"); p == nil || p.State != runs.Checked || p.Path != "/body" || p.Start == nil || *p.Start != want {
+		t.Fatalf("position %+v, want the last € at byte %d of /body; answer %s", p, want, rec.Answers["currency"])
+	}
+
+	out = h.run("", "run", "sign", "bill.txt", "--each", "file", "--json")
+	if out.code != 0 {
+		t.Fatalf("exit %d: %s", out.code, out.stderr)
+	}
+	var bill item
+	if err := json.Unmarshal([]byte(out.stdout), &bill); err != nil {
+		t.Fatalf("%s: %v", out.stdout, err)
+	}
+	p = bill.Positions["currency"].Value
+	file := "Ref A-1\r\nTotal: 12\r\nDue X-9\r\n"
+	if p == nil || p.Start == nil || file[*p.Start:*p.End] != "X-9" || p.Line != 3 {
+		t.Fatalf("position %+v in a CRLF file", p)
+	}
 }
 
 // UC-7 and UC-8: a value template on Clairic, through the real Cloudflare
@@ -656,4 +725,28 @@ func TestValuesOnClairic(t *testing.T) {
 	}
 	contains(t, out.stderr, "Positions are not checked for image input.")
 	contains(t, out.stdout, "  number  INV-7   99%  no position\n")
+
+	// A record goes as decide's indented JSON, which the user never sees,
+	// so its positions are not given.
+	os.MkdirAll(".decide/templates/rows", 0o755)
+	os.WriteFile(".decide/templates/rows/template.json", []byte(`{"name":"rows","description":"d","questions":{
+		"number": {"type":"text","instructions":"The invoice number"},
+		"total": {"type":"number","instructions":"The total"}}}`), 0o644)
+	os.WriteFile("bills.jsonl", []byte(`{"body":"Invoice INV-7"}`+"\n"), 0o644)
+	out = runReal("run", "rows", "bills.jsonl", "--provider", "cloudflare", "--model", "clairic", "--json")
+	if out.code != 0 {
+		t.Fatalf("record: exit %d: %s", out.code, out.stderr)
+	}
+	if s, _ := states[len(states)-1].(string); !strings.Contains(s, `"body": "Invoice INV-7"`) {
+		t.Fatalf("Clairic got state %#v, want the record as indented JSON", states[len(states)-1])
+	}
+	var rec struct {
+		Positions map[string]runs.Positions `json:"positions"`
+	}
+	if err := json.Unmarshal([]byte(out.stdout), &rec); err != nil {
+		t.Fatal(err)
+	}
+	if p := rec.Positions["number"].Value; p == nil || p.State != runs.None || p.Start != nil {
+		t.Fatalf("record position %+v, want none", p)
+	}
 }

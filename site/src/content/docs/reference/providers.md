@@ -41,8 +41,8 @@ templates:
   early preview) runs [Clairic](https://developers.cloudflare.com/workers-ai/models/clairic/),
   which reads values and answers no judgment questions. It bills the
   item once per pass, and answers each `text` question in its own pass;
-  `--details` shows the passes. It gives positions for text and passages,
-  not for numbers and dates.
+  `--details` shows the passes. It gives positions for text and passages
+  in files, not for numbers, dates, or records.
 
 - **GPT-6 Luna** by [OpenAI](https://developers.openai.com/api/docs/guides/decisions),
   with the `gpt-6-luna` model, through the Decisions API, which is in beta.

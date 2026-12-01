@@ -170,7 +170,12 @@ Each value comes with Found, the probability that it is in the item at
 all. Under 50%, the value is missing. A number or date that is found but
 can't be read, such as `12O0,00`, is unreadable, and keeps the text as
 written. decide checks each position the provider gives against the item,
-and shows the line it starts on. See [values](/reference/output/#values).
+and shows the line it starts on. When the provider's offsets hold other
+text, decide takes the nearest place the text occurs. See
+[values](/reference/output/#values).
+
+A template with these questions sends a file's text alone, without its
+path, so positions count in the text.
 
 Liquid answers values and judgments in one request. Cloudflare's Clairic
 answers values only, so a template for it has only these four types. With
