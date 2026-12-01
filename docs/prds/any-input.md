@@ -1,6 +1,6 @@
 # Judge an image, audio, video, or PDF file with any template
 
-Status: Draft
+Status: Shipped in #114
 Issue: #111  PRD PR: #113  Implementation PR: #114  Updated: 2026-11-12
 Tech spec: [docs/design/any-input.md](../design/any-input.md)
 

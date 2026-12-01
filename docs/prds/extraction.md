@@ -1,6 +1,6 @@
 # Read values from the state, and show where each one came from
 
-Status: Draft
+Status: Shipped in #127 (v0.6.0)
 PR: #127  Updated: 2026-12-01
 Tech spec: [docs/design/extraction.md](../design/extraction.md)
 

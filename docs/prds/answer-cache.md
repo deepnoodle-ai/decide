@@ -1,6 +1,6 @@
 # Pay once for each answer
 
-Status: Draft
+Status: Shipped in #50
 PRD PR: #50  Implementation PR: #50  Updated: 2026-10-04
 
 ## Problem
