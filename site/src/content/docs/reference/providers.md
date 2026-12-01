@@ -137,3 +137,9 @@ set:
 Error: invoice-fields reads values, and OpenAI answers only yes-or-no, choice, and score questions
 Hint: Run it with --provider liquid, and set LIQUID_API_KEY
 ```
+
+Liquid reads text only. To read values from images, use a template with
+only value questions on Cloudflare's Clairic. No provider reads values
+from a PDF, audio, or video file in decide yet, or answers judgments and
+values about an image in one request; decide says so before it sends
+anything.

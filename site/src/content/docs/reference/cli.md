@@ -130,7 +130,8 @@ Chooses the model's provider for this run: `typesafe`, `liquid`,
 then `typesafe`, or, for a media template, the first provider for its kind
 with a key set. A template that reads values runs on `liquid`, or on
 `cloudflare` with `clairic` when it reads nothing else, whichever has a key
-set first. The files you name never change the provider.
+set first; one that reads values from images runs only on Clairic. The
+files you name never change the provider.
 `DECIDE_PROVIDER` sets it for every run. See [Providers](/reference/providers/).
 
 ```sh

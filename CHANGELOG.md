@@ -6,6 +6,12 @@ may change the library API and the CLI.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Value templates on images name a provider that can run them.** decide
+  no longer picks Liquid, which reads text only, or suggests OpenAI or
+  Gemini; it names Cloudflare's Clairic, or says no provider can.
+
 ## [0.6.0] - 2026-12-01
 
 decide reads values from documents, not only judgments: an invoice's

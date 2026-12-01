@@ -800,3 +800,58 @@ func TestMediaNoteNamesKindsTheProviderTakes(t *testing.T) {
 		t.Errorf("liquid: %q", got)
 	}
 }
+
+// A template that reads values from media files runs only on a provider
+// that takes the files and answers every question: Cloudflare's Clairic
+// for images with only value questions, and none otherwise. Hints name
+// only such providers, and Liquid, which reads text only, is not chosen.
+func TestValueTemplatesOnMedia(t *testing.T) {
+	clearProviderEnv(t)
+	t.Setenv("DECIDE_HOME", t.TempDir())
+	t.Chdir(t.TempDir())
+	write := func(name, input, questions string) {
+		os.MkdirAll(".decide/templates/"+name, 0o755)
+		os.WriteFile(".decide/templates/"+name+"/template.json", []byte(`{"name":"`+name+`","description":"d",`+input+`"questions":{`+questions+`}}`), 0o644)
+	}
+	write("img-values", `"input":"image",`, `"who":{"type":"text","instructions":"Who?"}`)
+	write("img-mixed", `"input":"image",`, `"ok":{"type":"noul","instructions":"Readable?"},"who":{"type":"text","instructions":"Who?"}`)
+	write("pdf-values", `"input":"pdf",`, `"who":{"type":"text","instructions":"Who?"}`)
+	write("text-values", ``, `"who":{"type":"text","instructions":"Who?"}`)
+	os.WriteFile("scan.png", []byte(pngOf(t, 2, 2)), 0o644)
+	os.WriteFile("doc.pdf", []byte("%PDF-1.4\n"), 0o644)
+
+	tests := []struct {
+		name, liquid string
+		args         []string
+		want         []string
+		not          []string
+	}{
+		{name: "image values, no key", args: []string{"img-values", "scan.png"},
+			want: []string{"Set a key for Cloudflare, which does:"}, not: []string{"OpenAI", "Gemini"}},
+		{name: "image values, a Liquid key", liquid: "lq", args: []string{"img-values", "scan.png"},
+			want: []string{"Set a key for Cloudflare, which does:"}, not: []string{"Liquid reads text only"}},
+		{name: "image, mixed questions", args: []string{"img-mixed", "scan.png"},
+			want: []string{"img-mixed asks yes-or-no, choice, or score questions and reads values from images, and no provider does both", "Split the template"}},
+		{name: "PDF values", args: []string{"pdf-values", "doc.pdf"},
+			want: []string{"pdf-values reads values from PDFs, and no provider does that yet"}},
+		{name: "text values on a named image", liquid: "lq", args: []string{"text-values", "scan.png"},
+			want: []string{"Run it with --provider cloudflare --model clairic"}, not: []string{"OpenAI", "Gemini"}},
+		{name: "invoice-fields on a named image", liquid: "lq", args: []string{"invoice-fields", "scan.png"},
+			want: []string{"No provider reads values from images and answers yes-or-no"}, not: []string{"--provider"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("LIQUID_API_KEY", tt.liquid)
+			out := runReal(append([]string{"run"}, tt.args...)...)
+			if out.code != 1 {
+				t.Fatalf("exit %d, want 1: %s%s", out.code, out.stdout, out.stderr)
+			}
+			contains(t, out.stderr, tt.want...)
+			for _, s := range tt.not {
+				if strings.Contains(out.stderr, s) {
+					t.Errorf("stderr mentions %q:\n%s", s, out.stderr)
+				}
+			}
+		})
+	}
+}

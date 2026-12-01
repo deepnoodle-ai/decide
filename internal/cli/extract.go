@@ -97,6 +97,9 @@ func valueProvider(s *template.Template, model string) string {
 		return p
 	}
 	for _, p := range valueProviders {
+		if s.Input.Media() && !slices.Contains(mediaProviders[s.Input], p.provider) {
+			continue // Liquid reads text only
+		}
 		m := cmpOr(model, valueModel(s, p.provider))
 		if _, err := credentials(p.provider, false); err != nil {
 			continue
@@ -106,6 +109,39 @@ func valueProvider(s *template.Template, model string) string {
 		}
 	}
 	return ""
+}
+
+// mediaTakers lists the providers that take a kind of media file and
+// answer every question type in s, the default first. For a template that
+// reads values from images, that is Cloudflare's Clairic alone.
+func mediaTakers(s *template.Template, kind template.Input) []string {
+	ps := mediaProviders[kind]
+	if !s.ReadsValues() {
+		return ps
+	}
+	var out []string
+	for _, p := range ps {
+		if answersAll(p, valueModel(s, p), s.Types()) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// noMediaTaker explains that no provider reads a kind of media file and
+// answers every question in s. It returns nil when one does.
+func noMediaTaker(s *template.Template, kind template.Input) error {
+	if len(mediaTakers(s, kind)) > 0 {
+		return nil
+	}
+	what := source.MediaPlural(kind)
+	if kind == template.Image {
+		return cli.Errorf("%s asks yes-or-no, choice, or score questions and reads values from %s, and no provider does both", s.Name, what).
+			Hint("Cloudflare's Clairic reads values from images, and answers only text, number, date, and spans questions.\n" +
+				"Split the template: one with only those questions, run with --provider cloudflare --model clairic,\nand one with the rest.")
+	}
+	return cli.Errorf("%s %s from %s, and no provider does that yet", s.Name, readsWhat(s), what).
+		Hint("Cloudflare's Clairic reads values from images. Save each page as a PNG or JPEG,\nand run a template with only text, number, date, and spans questions on it.")
 }
 
 func cmpOr(a, b string) string {
