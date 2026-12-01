@@ -46,8 +46,10 @@
 //
 // # Question types
 //
-// Every provider answers noul, choice, and score questions. Liquid also
-// answers the extraction types text, number, date, and spans. A request
+// TypeSafe, OpenAI, Gemini, and Cloudflare's Clef answer noul, choice, and
+// score questions. Liquid answers those and the extraction types text,
+// number, date, and spans. Cloudflare's Clairic answers only the
+// extraction types, about a string state. A request
 // with a type its provider does not answer returns an error wrapping
 // errors.ErrUnsupported before any network call, and the message names the
 // type and the question key. decide never splits a request across
