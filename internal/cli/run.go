@@ -86,8 +86,8 @@ func (a *App) addRun(app *cli.App) {
 			cli.Bool("json").Help("Print results as JSON lines; short for --format json"),
 			cli.String("format", "f").Placeholder("FORMAT").Enum(formats...).Help(formatHelp),
 			cli.String("fail-on").Placeholder("WHEN").Enum("flagged", "matched").Help("Exit with code 2 if any item is flagged or matched, as you choose"),
-			cli.String("provider").Placeholder("NAME").Env("DECIDE_PROVIDER").Enum("typesafe", "cloudflare", "openai", "gemini").
-				Help("Model provider: typesafe, cloudflare, openai, or gemini (default: typesafe, or for a media template, the first provider for its kind with a key set)"),
+			cli.String("provider").Placeholder("NAME").Env("DECIDE_PROVIDER").Enum("typesafe", "liquid", "cloudflare", "openai", "gemini").
+				Help("Model provider: typesafe, liquid, cloudflare, openai, or gemini (default: typesafe, or for a media template, the first provider for its kind with a key set)"),
 			cli.String("model", "m").Placeholder("MODEL").Env("DECIDE_MODEL").Help("Model name (default: the provider's default)"),
 			cli.Int("workers").Placeholder("N").Default(4).Help("How many requests to send at once (default 4, or 2 when a run has media files)"),
 			cli.Bool("yes", "y").Help(fmt.Sprintf("Don't ask before running more than %d items", confirmAbove)),
@@ -245,7 +245,8 @@ func hasFolder(paths []string) bool {
 }
 
 // mediaProviders lists the providers that take each media input, the
-// default first.
+// default first. TypeSafe and Liquid read text only in decide, so they
+// take none.
 var mediaProviders = map[template.Input][]string{
 	template.Image: {"cloudflare", "openai", "gemini"},
 	template.Audio: {"gemini"},
@@ -425,6 +426,7 @@ func (a *App) confirm(c *cli.Context, question string) bool {
 // keyVars names the variables that hold each provider's credentials.
 var keyVars = map[string]string{
 	"typesafe":   "TYPESAFE_API_KEY",
+	"liquid":     "LIQUID_API_KEY",
 	"cloudflare": "CLOUDFLARE_AUTH_TOKEN or CLOUDFLARE_ACCOUNT_ID",
 	"openai":     "OPENAI_API_KEY",
 	"gemini":     "GEMINI_API_KEY",
@@ -432,6 +434,8 @@ var keyVars = map[string]string{
 
 func credentialHint(provider string) string {
 	switch provider {
+	case "liquid":
+		return "Check that LIQUID_API_KEY holds a valid key."
 	case "cloudflare":
 		return "Check CLOUDFLARE_AUTH_TOKEN and CLOUDFLARE_ACCOUNT_ID."
 	case "openai":

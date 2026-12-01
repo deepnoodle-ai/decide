@@ -1,5 +1,5 @@
 // ABOUTME: The decide models command: checks provider credentials and lists model names.
-// ABOUTME: Only TypeSafe lists models; Cloudflare, OpenAI, and Gemini get a read only credential check.
+// ABOUTME: TypeSafe and Liquid list models; Cloudflare, OpenAI, and Gemini get a read only credential check.
 package cli
 
 import (
@@ -23,18 +23,20 @@ import (
 const modelsHelp = `Check that your provider accepts your credentials, and list the model names
 you can pass to --model.
 
-TypeSafe lists its models. Cloudflare, OpenAI, and Gemini do not, so decide checks the
-credentials with a read only request and shows the models it knows.
+TypeSafe and Liquid list their models. Cloudflare, OpenAI, and Gemini do not, so decide
+checks the credentials with a read only request and shows the models it knows.
 Nothing is asked of a model, so nothing is spent on answers.
 
 Examples:
   decide models
+  decide models --provider liquid
   decide models --provider cloudflare
   decide models --json`
 
 // Where each provider's base URL can be overridden.
 var baseURLVars = map[string]string{
 	"typesafe":   "TYPESAFE_BASE_URL",
+	"liquid":     "LIQUID_BASE_URL",
 	"cloudflare": "CLOUDFLARE_BASE_URL",
 	"openai":     "OPENAI_BASE_URL",
 	"gemini":     "GEMINI_BASE_URL",
@@ -45,8 +47,8 @@ func (a *App) addModels(app *cli.App) {
 		Description("Check your key and list models").
 		Long(modelsHelp).
 		Flags(
-			cli.String("provider").Placeholder("NAME").Env("DECIDE_PROVIDER").Enum("typesafe", "cloudflare", "openai", "gemini").
-				Help("Model provider: typesafe, cloudflare, openai, or gemini (default: typesafe)"),
+			cli.String("provider").Placeholder("NAME").Env("DECIDE_PROVIDER").Enum("typesafe", "liquid", "cloudflare", "openai", "gemini").
+				Help("Model provider: typesafe, liquid, cloudflare, openai, or gemini (default: typesafe)"),
 			cli.Bool("json").Help("Print the result as one JSON object"),
 		).
 		Run(a.models)
@@ -68,8 +70,8 @@ func (a *App) models(c *cli.Context) error {
 	}
 	res := modelsResult{Provider: provider, Checked: "list models", Default: defaultModels[provider], Models: []decide.Model{}}
 	var err error
-	if provider == "typesafe" {
-		err = a.listTypeSafe(c, &res)
+	if lists(provider) {
+		err = a.listModels(c, &res)
 	} else {
 		if provider == "cloudflare" {
 			res.Checked = "search models"
@@ -89,15 +91,20 @@ func (a *App) models(c *cli.Context) error {
 	return nil
 }
 
-// listTypeSafe lists TypeSafe's models, which also shows the key is accepted.
-func (a *App) listTypeSafe(c *cli.Context, res *modelsResult) error {
+// lists reports whether a provider lists its models: TypeSafe and Liquid,
+// which speak the System One API.
+func lists(provider string) bool { return provider == "typesafe" || provider == "liquid" }
+
+// listModels lists TypeSafe's or Liquid's models, which also shows the key
+// is accepted.
+func (a *App) listModels(c *cli.Context, res *modelsResult) error {
 	client, err := a.newClientWithoutDryRun(res.Provider, res.Default)
 	if err != nil {
 		return err
 	}
 	list, err := client.Models.List(c.Context())
 	if err != nil {
-		return checkError(res.Provider, err, os.Getenv("TYPESAFE_API_KEY"))
+		return checkError(res.Provider, err, os.Getenv(keyVars[res.Provider]))
 	}
 	if !hasModelsMember(list.Raw) {
 		return couldNotCheck(res.Provider, "the answer was not what "+res.Provider+" sends")
@@ -129,7 +136,7 @@ func (e redactedError) Unwrap() error { return e.error }
 // configuredSecrets lists every credential decide reads from the environment.
 func configuredSecrets() []string {
 	var secrets []string
-	for _, name := range []string{"TYPESAFE_API_KEY", "CLOUDFLARE_AUTH_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "OPENAI_API_KEY", "GEMINI_API_KEY"} {
+	for _, name := range []string{"TYPESAFE_API_KEY", "LIQUID_API_KEY", "CLOUDFLARE_AUTH_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "OPENAI_API_KEY", "GEMINI_API_KEY"} {
 		if v := os.Getenv(name); v != "" {
 			secrets = append(secrets, v)
 		}
@@ -371,8 +378,12 @@ func printModels(w io.Writer, res modelsResult) {
 	case "gemini":
 		fmt.Fprintln(w, "Gemini does not list Decisions models. These are the ones decide knows.")
 	}
-	if res.Provider == "typesafe" && len(res.Models) > 0 {
-		fmt.Fprintf(w, "%s decide run sentiment notes.txt --model %s\n", dim("Choose one with:"), clean(res.Default))
+	if lists(res.Provider) && len(res.Models) > 0 {
+		flag := ""
+		if res.Provider != "typesafe" {
+			flag = " --provider " + res.Provider
+		}
+		fmt.Fprintf(w, "%s decide run sentiment notes.txt%s --model %s\n", dim("Choose one with:"), flag, clean(res.Default))
 	}
 	switch res.Provider {
 	case "cloudflare":

@@ -115,7 +115,7 @@ func (a *App) interactiveStdin() bool {
 }
 
 // Default models, shown in output when no model is chosen.
-var defaultModels = map[string]string{"typesafe": "jev-latest", "cloudflare": "clef", "openai": "gpt-6-luna", "gemini": "gemini-decision-1"}
+var defaultModels = map[string]string{"typesafe": "jev-latest", "liquid": "d1.2", "cloudflare": "clef", "openai": "gpt-6-luna", "gemini": "gemini-decision-1"}
 
 // Model names decide knows for providers that cannot list them, the default
 // first.
@@ -173,6 +173,13 @@ func credentials(provider string, dryRunHint bool) (backend.Config, error) {
 	}
 	cfg := backend.Config{Provider: backend.Provider(provider)}
 	switch provider {
+	case "liquid":
+		cfg.APIKey = os.Getenv("LIQUID_API_KEY")
+		cfg.BaseURL = os.Getenv("LIQUID_BASE_URL")
+		if cfg.APIKey == "" {
+			return backend.Config{}, cli.Error("LIQUID_API_KEY is not set").
+				Hint("Set your Liquid API key:\n  export LIQUID_API_KEY=..." + dryRun)
+		}
 	case "cloudflare":
 		cfg.APIKey = os.Getenv("CLOUDFLARE_AUTH_TOKEN")
 		cfg.AccountID = os.Getenv("CLOUDFLARE_ACCOUNT_ID")
