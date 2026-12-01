@@ -132,7 +132,7 @@ func clairicResult(result json.RawMessage, req *decide.Request) (json.RawMessage
 		case typ == "spans" && got == "list":
 			out, err = clairicList(a, spec["max"])
 		case (typ == "text" || typ == "number" || typ == "date") && got == typ:
-			out, err = clairicValue(typ, a, spec["unit"])
+			out, err = clairicValue(typ, a)
 		default:
 			continue
 		}
@@ -152,8 +152,10 @@ func clairicResult(result json.RawMessage, req *decide.Request) (json.RawMessage
 // 1 - p_null. A value whose Found is under 0.5 is missing: its value and
 // span are null, and Clairic's span and guess move to clairic_span and
 // clairic_guess. Clairic gives number and date answers no span, and no
-// text as written. Other members are kept, except value.
-func clairicValue(typ string, a map[string]json.RawMessage, unit json.RawMessage) (json.RawMessage, error) {
+// text as written. A number's unit is Clairic's, never the question's,
+// so it is null when Clairic gives none. Other members are kept, except
+// value.
+func clairicValue(typ string, a map[string]json.RawMessage) (json.RawMessage, error) {
 	found, hasFound := probability(a["p_null"])
 	missing := hasFound && found < 0.5
 	value, ok := a["value"]
@@ -173,7 +175,10 @@ func clairicValue(typ string, a map[string]json.RawMessage, unit json.RawMessage
 	}
 	modeled := []member{{"type", typ}, {typ, value}}
 	if typ == "number" {
-		if unit == nil || isNull(unit) {
+		unit, ok := a["unit"]
+		if ok && kind(unit) == '"' {
+			delete(a, "unit")
+		} else {
 			unit = null
 		}
 		modeled = append(modeled, member{"unit", unit})

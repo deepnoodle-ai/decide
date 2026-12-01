@@ -151,7 +151,9 @@ func TestClairicExampleResponse(t *testing.T) {
 		// Number and date answers have no span and no text as written.
 		"due_date": `{"type":"date","date":"2026-10-02","span":null,"found":0.999999981,
 			"confidence":0.9999,"guess":"2026-10-02","p_null":1.9e-08}`,
-		"total": `{"type":"number","number":1080,"unit":"USD","span":null,"found":0.999999977,
+		// The unit is null: Clairic's answer has none, and decide does not
+		// copy the question's.
+		"total": `{"type":"number","number":1080,"unit":null,"span":null,"found":0.999999977,
 			"confidence":0.9999,"guess":1080,"p_null":2.3e-08}`,
 		// A list of text becomes passages. The example gives no p_nulls, so
 		// passages have no found.
@@ -356,7 +358,9 @@ func TestClairicTypedAnswers(t *testing.T) {
 	req := decide.NewRequest(docs.State)
 	number := decide.Ask(req, "invoice_number", decide.Text("The invoice number"))
 	due := decide.Ask(req, "due_date", decide.Date("Issue date plus the net payment days"))
-	total := decide.Ask(req, "total", decide.Number("Amount due including shipping", decide.Unit("USD")))
+	// The document's total is in dollars. Clairic gives no unit, so the
+	// answer has none, and the question's EUR is not copied into it.
+	total := decide.Ask(req, "total", decide.Number("Amount due including shipping", decide.Unit("EUR")))
 	contacts := decide.Ask(req, "contacts", decide.Spans("Each contact person"))
 	po := decide.Ask(req, "po_number", decide.Text("Purchase order number"))
 	resp, err := client.SystemOne(context.Background(), req)
@@ -370,7 +374,7 @@ func TestClairicTypedAnswers(t *testing.T) {
 	if a, err := due.From(resp); err != nil || *a.Value != "2026-10-02" || a.Position != nil {
 		t.Errorf("due_date = %+v, %v", a, err)
 	}
-	if a, err := total.From(resp); err != nil || *a.Value != 1080 || a.Position != nil || a.Missing() {
+	if a, err := total.From(resp); err != nil || *a.Value != 1080 || a.Unit != "" || a.Position != nil || a.Missing() {
 		t.Errorf("total = %+v, %v", a, err)
 	}
 	if a, err := contacts.From(resp); err != nil || len(a.Passages) != 2 || !a.Passages[1].Position.Checked() {
