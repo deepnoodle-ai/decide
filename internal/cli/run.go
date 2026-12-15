@@ -286,7 +286,7 @@ var mediaProviders = map[template.Input][]string{
 // checkMediaProvider says when a template's media need another provider.
 func checkMediaProvider(s *template.Template, provider string) error {
 	ok := mediaTakers(s, s.Input)
-	if !s.Input.Media() || slices.Contains(ok, provider) || len(ok) == 0 {
+	if !s.Input.Media() || provider == "mobius" || slices.Contains(ok, provider) || len(ok) == 0 {
 		return nil
 	}
 	names := ok[0]

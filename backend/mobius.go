@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/deepnoodle-ai/decide"
 )
@@ -207,6 +208,9 @@ func parseMobiusAPIError(status int, header http.Header, body []byte) *decide.AP
 		RequestID:  header.Get(mobiusRequestIDHeader),
 		Body:       body,
 	}
+	if d, ok := parseMobiusRetryAfter(header.Get("Retry-After"), time.Now()); ok {
+		apiErr.RetryAfter = d
+	}
 	var envelope struct {
 		Detail json.RawMessage `json:"detail"`
 	}
@@ -215,17 +219,43 @@ func parseMobiusAPIError(status int, header http.Header, body []byte) *decide.AP
 			ErrorType string `json:"error_type"`
 			Message   string `json:"message"`
 		}
-		if json.Unmarshal(envelope.Detail, &obj) == nil && obj.Message != "" {
+		if json.Unmarshal(envelope.Detail, &obj) == nil && (obj.ErrorType != "" || obj.Message != "") {
+			apiErr.Type = obj.ErrorType
 			apiErr.Message = obj.Message
 		} else {
 			var details []decide.ValidationDetail
 			if json.Unmarshal(envelope.Detail, &details) == nil && len(details) > 0 {
 				apiErr.Details = details
+				apiErr.Type = details[0].Type
 				apiErr.Message = details[0].Msg
 			}
 		}
 	}
+	if apiErr.Message == "" {
+		apiErr.Message = http.StatusText(status)
+	}
 	return apiErr
+}
+
+func parseMobiusRetryAfter(raw string, now time.Time) (time.Duration, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, false
+	}
+	if secs, err := strconv.Atoi(raw); err == nil {
+		if secs < 0 {
+			return 0, true
+		}
+		return time.Duration(secs) * time.Second, true
+	}
+	if t, err := http.ParseTime(raw); err == nil {
+		d := t.Sub(now)
+		if d < 0 {
+			d = 0
+		}
+		return d, true
+	}
+	return 0, false
 }
 
 var _ decide.MediaTransport = (*mobiusTransport)(nil)

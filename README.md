@@ -171,15 +171,17 @@ copies a template for you to edit. See
 watch them catch something? The [demo](demo/README.md) is a small
 repository with planted problems.
 
-## Five providers, one set of commands
+## Six providers, one set of commands
 
-Jev is the default. Switch with `--provider liquid`, `cloudflare`,
+Jev is the default. Switch with `--provider mobius`, `liquid`, `cloudflare`,
 `openai`, or `gemini`, or set `DECIDE_PROVIDER` once. The commands and
-templates stay the same. A template that reads values runs on Liquid, or
-on Clairic when it asks nothing else.
+templates stay the same. Mobius Cloud routes judgments, values, and media
+through one endpoint with automatic failover. A template that reads values
+also runs on Liquid, or on Clairic when it asks nothing else.
 
 | Provider | Model | Reads | Answers |
 | --- | --- | --- | --- |
+| [Mobius Cloud](https://mobiusops.com) | `auto` | text, images, audio, video, PDFs | judgments and values |
 | [Jev](https://docs.typesafe.ai/introduction) by TypeSafe | `jev-latest` | text | judgments |
 | [d1](https://docs.liquid.ai/lfm/models/d1) by Liquid | `d1.2` | text | judgments and values |
 | [Clef](https://developers.cloudflare.com/workers-ai/models/clef/) by Cloudflare | `clef`, `clef-flash` | text, images | judgments |

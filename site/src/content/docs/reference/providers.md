@@ -67,6 +67,18 @@ templates:
   export DECIDE_PROVIDER=gemini
   ```
 
+- **Mobius Cloud** ([mobiusops.com](https://mobiusops.com)), with the `auto`
+  alias, through Mobius Cloud's managed System One endpoint. It routes
+  judgments, value extraction, and inline media (up to 4 files and 20 MiB
+  total decoded) across configured providers with automatic failover. Set
+  `MOBIUS_BASE_URL` (or `MOBIUS_API_URL`) to point somewhere other than
+  `https://api.mobiusops.com/decisions`.
+
+  ```sh
+  export MOBIUS_API_KEY=...
+  export DECIDE_PROVIDER=mobius
+  ```
+
 Any other service that speaks the Jev API works too, such as one you host
 yourself. Point decide at it with `TYPESAFE_BASE_URL`, along with
 `TYPESAFE_API_KEY` and a model name:
@@ -91,6 +103,7 @@ Every provider reads text. Only some read images, audio, video, and PDFs:
 | Clef | yes | no | no | no |
 | GPT-6 Luna | yes | no | no | no |
 | Gemini Decision | yes | yes | yes | yes |
+| Mobius Cloud | yes | yes | yes | yes |
 
 decide reads PNG, JPEG, and WebP images; MP3, WAV, M4A, AAC, FLAC, OGG,
 Opus, AIFF, and WebM audio; MP4, MOV, WebM, MPEG, AVI, WMV, FLV, and 3GP
@@ -124,6 +137,7 @@ two read [values](/reference/templates/#questions-that-read-values):
 | Clairic | no | yes |
 | GPT-6 Luna | yes | no |
 | Gemini Decision | yes | no |
+| Mobius Cloud | yes | yes, in the same request |
 
 For a template that reads values, decide uses `--provider`, then
 `DECIDE_PROVIDER`, then the first of these with a key set that answers

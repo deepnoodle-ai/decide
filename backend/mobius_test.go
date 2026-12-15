@@ -112,3 +112,84 @@ func TestMobiusProvider(t *testing.T) {
 		t.Fatalf("AccountID err = %v, want ErrInvalidRequest", err)
 	}
 }
+
+func TestMobiusMediaLimitsAndErrors(t *testing.T) {
+	pngBytes, _ := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+	// Oversized PDF (> 20 MiB decoded) with valid %PDF- magic header.
+	bigPDF := make([]byte, (20<<20)+1)
+	copy(bigPDF, "%PDF-1.4\n")
+
+	var hits int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Retry-After", "7")
+		w.Header().Set("x-typesafe-request-id", "dec_rate_1")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = w.Write([]byte(`{"detail":{"error_type":"rate_limited","message":"too many requests"}}`))
+	}))
+	defer srv.Close()
+
+	client, err := backend.NewClient(backend.Config{
+		Provider: backend.Mobius,
+		APIKey:   "mbx_test_limits",
+		BaseURL:  srv.URL + "/decisions",
+	}, decide.WithMaxRetries(0))
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+
+	limitCases := []struct {
+		name  string
+		media []decide.Media
+		want  string
+	}{
+		{
+			name: "more than 4 files",
+			media: []decide.Media{
+				{MIMEType: "image/png", Data: pngBytes},
+				{MIMEType: "image/png", Data: pngBytes},
+				{MIMEType: "image/png", Data: pngBytes},
+				{MIMEType: "image/png", Data: pngBytes},
+				{MIMEType: "image/png", Data: pngBytes},
+			},
+			want: "at most 4",
+		},
+		{
+			name:  "exceeds 20 MiB total",
+			media: []decide.Media{{MIMEType: "application/pdf", Data: bigPDF}},
+			want:  "20 MiB",
+		},
+		{
+			name:  "URL rejected",
+			media: []decide.Media{{MIMEType: "image/png", URL: "https://example.com/a.png"}},
+			want:  "inline media bytes only",
+		},
+	}
+
+	for _, tc := range limitCases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := decide.NewRequest("state", decide.WithMedia(tc.media...))
+			_ = decide.Ask(req, "ok", decide.Noul("ok?"))
+			_, err := client.SystemOne(context.Background(), req)
+			if !errors.Is(err, errors.ErrUnsupported) || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want ErrUnsupported containing %q", err, tc.want)
+			}
+			if hits != 0 {
+				t.Fatalf("expected 0 HTTP calls for invalid media, got %d", hits)
+			}
+		})
+	}
+
+	// Media error response preserves Type and RetryAfter for retries.
+	req := decide.NewRequest("state", decide.WithMedia(decide.Media{MIMEType: "image/png", Data: pngBytes}))
+	_ = decide.Ask(req, "ok", decide.Noul("ok?"))
+	_, err = client.SystemOne(context.Background(), req)
+	var apiErr *decide.APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *decide.APIError, got %v", err)
+	}
+	if apiErr.StatusCode != http.StatusTooManyRequests || apiErr.Type != "rate_limited" || apiErr.RetryAfter.Seconds() != 7 || apiErr.RequestID != "dec_rate_1" {
+		t.Fatalf("unexpected APIError: status=%d type=%q retryAfter=%v reqID=%q", apiErr.StatusCode, apiErr.Type, apiErr.RetryAfter, apiErr.RequestID)
+	}
+}

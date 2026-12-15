@@ -315,9 +315,9 @@ When decide can't tell whether a key works, it says so. Try a small
 
 #### `--provider`
 
-Checks `typesafe`, `liquid`, `cloudflare`, `openai`, or `gemini`. It reads
+Checks `typesafe`, `liquid`, `cloudflare`, `openai`, `gemini`, or `mobius`. It reads
 `DECIDE_PROVIDER` too, and defaults to `typesafe`. `DECIDE_MODEL` has no
-effect here. TypeSafe and Liquid list their models; the others don't, so
+effect here. TypeSafe, Liquid, and Mobius list their models; the others don't, so
 decide checks the key with a read only request and shows the models it
 knows.
 
@@ -368,7 +368,9 @@ change them.
 | `OPENAI_BASE_URL` | another address for OpenAI's API |
 | `GEMINI_API_KEY` | the key for Gemini Decision |
 | `GEMINI_BASE_URL` | another address for the Gemini API |
-| `DECIDE_PROVIDER` | the provider for every run: `typesafe`, `liquid`, `cloudflare`, `openai`, or `gemini` |
+| `MOBIUS_API_KEY` | the API key (`mbx_...`) or desktop token for Mobius Cloud |
+| `MOBIUS_BASE_URL` | another address for Mobius Cloud's System One endpoint |
+| `DECIDE_PROVIDER` | the provider for every run: `typesafe`, `liquid`, `cloudflare`, `openai`, `gemini`, or `mobius` |
 | `DECIDE_MODEL` | the model for every run |
 | `DECIDE_HOME` | where templates, runs, and the cache live, in place of `~/.decide` |
 | `GITHUB_STEP_SUMMARY` | the file where decide writes its Markdown report in GitHub Actions. GitHub sets it. |
