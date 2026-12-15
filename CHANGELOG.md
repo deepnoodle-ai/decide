@@ -6,6 +6,13 @@ may change the library API and the CLI.
 
 ## [Unreleased]
 
+### Added
+
+- **Mobius Cloud backend (`--provider mobius`, `backend.Mobius`).** Routes
+  judgments, value extraction, and inline media through Mobius Cloud's managed
+  System One endpoint (`/decisions/v1/systemone`) with `MOBIUS_API_KEY` and
+  automatic model routing (`auto`).
+
 ## [0.6.1] - 2026-12-01
 
 A fix for templates that read values from images.

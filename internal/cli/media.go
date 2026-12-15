@@ -14,7 +14,7 @@ import (
 )
 
 // providerNames are the providers' names for people.
-var providerNames = map[string]string{"typesafe": "TypeSafe", "liquid": "Liquid", "cloudflare": "Cloudflare", "openai": "OpenAI", "gemini": "Gemini"}
+var providerNames = map[string]string{"typesafe": "TypeSafe", "liquid": "Liquid", "cloudflare": "Cloudflare", "openai": "OpenAI", "gemini": "Gemini", "mobius": "Mobius"}
 
 // clefMaxPixels is the most pixels Clef takes in one image.
 const clefMaxPixels = 16_000_000
@@ -35,7 +35,7 @@ const (
 func mediaOptions(provider string) map[template.Input]source.MediaLimits {
 	out := map[template.Input]source.MediaLimits{}
 	for _, kind := range mediaKinds {
-		if !slices.Contains(mediaProviders[kind], provider) {
+		if provider != "mobius" && !slices.Contains(mediaProviders[kind], provider) {
 			continue
 		}
 		l := source.MediaLimits{MaxBytes: mediaLimit(provider, kind)}

@@ -32,6 +32,7 @@ var questionTypes = map[string][]string{
 	"cloudflare clairic-flash": template.ValueTypes,
 	"openai":                   judgmentTypes,
 	"gemini":                   judgmentTypes,
+	"mobius":                   append(slices.Clone(judgmentTypes), template.ValueTypes...),
 }
 
 // valueProviders are the providers decide tries, in order, for a template

@@ -86,8 +86,8 @@ func (a *App) addRun(app *cli.App) {
 			cli.Bool("json").Help("Print results as JSON lines; short for --format json"),
 			cli.String("format", "f").Placeholder("FORMAT").Enum(formats...).Help(formatHelp),
 			cli.String("fail-on").Placeholder("WHEN").Enum("flagged", "matched").Help("Exit with code 2 if any item is flagged or matched, as you choose"),
-			cli.String("provider").Placeholder("NAME").Env("DECIDE_PROVIDER").Enum("typesafe", "liquid", "cloudflare", "openai", "gemini").
-				Help("Model provider: typesafe, liquid, cloudflare, openai, or gemini (default: typesafe; for a media template or one that reads values, the first provider that answers it with a key set)"),
+			cli.String("provider").Placeholder("NAME").Env("DECIDE_PROVIDER").Enum("typesafe", "liquid", "cloudflare", "openai", "gemini", "mobius").
+				Help("Model provider: typesafe, liquid, cloudflare, openai, gemini, or mobius (default: typesafe; for a media template or one that reads values, the first provider that answers it with a key set)"),
 			cli.String("model", "m").Placeholder("MODEL").Env("DECIDE_MODEL").Help("Model name (default: the provider's default)"),
 			cli.Int("workers").Placeholder("N").Default(4).Help("How many requests to send at once (default 4, or 2 when a run has media files)"),
 			cli.Bool("yes", "y").Help(fmt.Sprintf("Don't ask before running more than %d items", confirmAbove)),
@@ -311,6 +311,9 @@ func checkMediaProvider(s *template.Template, provider string) error {
 // built in memory, several at once, so decide stops at 50 MiB. Base64 is
 // 4/3 of the file's size, and 1 MiB is left for the text.
 func mediaLimit(provider string, in template.Input) int64 {
+	if provider == "mobius" {
+		return 20 << 20
+	}
 	fit := func(base64Bytes int64) int64 { return base64Bytes/4*3 - 1<<20 }
 	switch {
 	case provider == "gemini" && in == template.PDF:
@@ -470,6 +473,7 @@ var keyVars = map[string]string{
 	"cloudflare": "CLOUDFLARE_AUTH_TOKEN or CLOUDFLARE_ACCOUNT_ID",
 	"openai":     "OPENAI_API_KEY",
 	"gemini":     "GEMINI_API_KEY",
+	"mobius":     "MOBIUS_API_KEY",
 }
 
 func credentialHint(provider string) string {
@@ -482,6 +486,8 @@ func credentialHint(provider string) string {
 		return "Check that OPENAI_API_KEY holds a valid key."
 	case "gemini":
 		return "Check that GEMINI_API_KEY holds a valid key."
+	case "mobius":
+		return "Check that MOBIUS_API_KEY holds a valid key."
 	}
 	return "Check that TYPESAFE_API_KEY holds a valid key."
 }
