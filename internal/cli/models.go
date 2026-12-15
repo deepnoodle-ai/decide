@@ -40,6 +40,7 @@ var baseURLVars = map[string]string{
 	"cloudflare": "CLOUDFLARE_BASE_URL",
 	"openai":     "OPENAI_BASE_URL",
 	"gemini":     "GEMINI_BASE_URL",
+	"mobius":     "MOBIUS_BASE_URL",
 }
 
 func (a *App) addModels(app *cli.App) {
@@ -47,8 +48,8 @@ func (a *App) addModels(app *cli.App) {
 		Description("Check your key and list models").
 		Long(modelsHelp).
 		Flags(
-			cli.String("provider").Placeholder("NAME").Env("DECIDE_PROVIDER").Enum("typesafe", "liquid", "cloudflare", "openai", "gemini").
-				Help("Model provider: typesafe, liquid, cloudflare, openai, or gemini (default: typesafe)"),
+			cli.String("provider").Placeholder("NAME").Env("DECIDE_PROVIDER").Enum("typesafe", "liquid", "cloudflare", "openai", "gemini", "mobius").
+				Help("Model provider: typesafe, liquid, cloudflare, openai, gemini, or mobius (default: typesafe)"),
 			cli.Bool("json").Help("Print the result as one JSON object"),
 		).
 		Run(a.models)
@@ -93,7 +94,9 @@ func (a *App) models(c *cli.Context) error {
 
 // lists reports whether a provider lists its models: TypeSafe and Liquid,
 // which speak the System One API.
-func lists(provider string) bool { return provider == "typesafe" || provider == "liquid" }
+func lists(provider string) bool {
+	return provider == "typesafe" || provider == "liquid" || provider == "mobius"
+}
 
 // listModels lists TypeSafe's or Liquid's models, which also shows the key
 // is accepted.

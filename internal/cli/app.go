@@ -118,7 +118,7 @@ func (a *App) interactiveStdin() bool {
 }
 
 // Default models, shown in output when no model is chosen.
-var defaultModels = map[string]string{"typesafe": "jev-latest", "liquid": "d1.2", "cloudflare": "clef", "openai": "gpt-6-luna", "gemini": "gemini-decision-1"}
+var defaultModels = map[string]string{"typesafe": "jev-latest", "liquid": "d1.2", "cloudflare": "clef", "openai": "gpt-6-luna", "gemini": "gemini-decision-1", "mobius": "auto"}
 
 // Model names decide knows for providers that cannot list them, the default
 // first.
@@ -204,6 +204,18 @@ func credentials(provider string, dryRunHint bool) (backend.Config, error) {
 		if cfg.APIKey == "" {
 			return backend.Config{}, cli.Error("GEMINI_API_KEY is not set").
 				Hint("Set your Gemini API key:\n  export GEMINI_API_KEY=..." + dryRun)
+		}
+	case "mobius":
+		cfg.APIKey = os.Getenv("MOBIUS_API_KEY")
+		cfg.BaseURL = os.Getenv("MOBIUS_BASE_URL")
+		if cfg.BaseURL == "" {
+			if apiURL := strings.TrimRight(os.Getenv("MOBIUS_API_URL"), "/"); apiURL != "" {
+				cfg.BaseURL = apiURL + "/decisions"
+			}
+		}
+		if cfg.APIKey == "" {
+			return backend.Config{}, cli.Error("MOBIUS_API_KEY is not set").
+				Hint("Set your Mobius API key:\n  export MOBIUS_API_KEY=..." + dryRun)
 		}
 	default:
 		cfg.APIKey = os.Getenv("TYPESAFE_API_KEY")

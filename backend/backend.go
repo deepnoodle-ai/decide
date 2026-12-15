@@ -94,6 +94,10 @@ const (
 	// Gemini uses the Gemini Decisions API, in beta. The default model is
 	// gemini-decision-1.
 	Gemini Provider = "gemini"
+	// Mobius uses Mobius Cloud's managed System One endpoint at
+	// https://api.mobiusops.com/decisions. The default model is auto, which
+	// routes across configured providers with automatic failover.
+	Mobius Provider = "mobius"
 )
 
 // Config selects a provider and its connection settings. APIKey is a
@@ -180,8 +184,13 @@ func NewClient(cfg Config, opts ...decide.ClientOption) (*decide.Client, error) 
 		if model == "" {
 			model = "gemini-decision-1"
 		}
+	case Mobius:
+		transport, err = newMobiusTransport(cfg)
+		if model == "" {
+			model = "auto"
+		}
 	default:
-		return nil, fmt.Errorf("%w: backend Provider must be typesafe, liquid, cloudflare, openai, or gemini", decide.ErrInvalidRequest)
+		return nil, fmt.Errorf("%w: backend Provider must be typesafe, liquid, cloudflare, openai, gemini, or mobius", decide.ErrInvalidRequest)
 	}
 	if err != nil {
 		return nil, err
