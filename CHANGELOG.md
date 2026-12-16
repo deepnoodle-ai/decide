@@ -6,10 +6,13 @@ may change the library API and the CLI.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-15
+
 ### Changed
 
-- **Gemini defaults to Gemini Decision 2** (`gemini-decision-2`), same API and price.
-  Answers cached from Decision 1 are asked and billed again; `--model gemini-decision-1` stays on it.
+- The CLI and `backend.Gemini` now default to `gemini-decision-2`.
+  New runs ask and pay again for items cached under Decision 1.
+  Use `--model gemini-decision-1` to keep the previous model and reuse its cache.
 
 ### Fixed
 
@@ -251,7 +254,8 @@ answers with probabilities, from the command line or from Go.
 - **Install** with `brew install deepnoodle-ai/tap/decide`, or download a
   binary with checksums.
 
-[Unreleased]: https://github.com/deepnoodle-ai/decide/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/deepnoodle-ai/decide/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/deepnoodle-ai/decide/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/deepnoodle-ai/decide/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/deepnoodle-ai/decide/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/deepnoodle-ai/decide/compare/v0.5.0...v0.6.0
