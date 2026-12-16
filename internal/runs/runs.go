@@ -673,6 +673,11 @@ var stringStateModels = []string{"clairic", "clairic-flash"}
 // in it count in text the user never sees.
 func (r *Run) sentState(in input, questions map[string]decide.Question) (state json.RawMessage, rendered bool) {
 	stringOnly := r.Provider == "cloudflare" && slices.Contains(stringStateModels, r.Model)
+	// Mobius routes image extraction to Clairic, which needs a string
+	// even when the caller selected the auto model.
+	if r.Provider == "mobius" {
+		stringOnly = r.Model == "clairic" || (in.Image != "" && readsValues(questions))
+	}
 	if in.Origin != nil && (stringOnly || readsValues(questions)) {
 		if t := textOf(in.State); t.ok {
 			if b, err := json.Marshal(t.text); err == nil {

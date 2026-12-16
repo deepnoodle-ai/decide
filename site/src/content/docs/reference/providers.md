@@ -153,7 +153,9 @@ Hint: Run it with --provider liquid, and set LIQUID_API_KEY
 ```
 
 Liquid reads text only. To read values from images, use a template with
-only value questions on Cloudflare's Clairic. No provider reads values
+only value questions. Choose `--provider mobius` to route through Mobius
+Cloud or `--provider cloudflare --model clairic` to call Clairic directly.
+Mobius accepts both `auto` and `clairic` for this task. No provider reads values
 from a PDF, audio, or video file in decide yet, or answers judgments and
 values about an image in one request; decide says so before it sends
 anything.

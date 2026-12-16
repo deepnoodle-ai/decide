@@ -833,16 +833,16 @@ func TestValueTemplatesOnMedia(t *testing.T) {
 		{name: "image values, no key", args: []string{"img-values", "scan.png"},
 			want: []string{"Set a key for Cloudflare, which does:"}, not: []string{"OpenAI", "Gemini"}},
 		{name: "image values, a Liquid key", liquid: "lq", args: []string{"img-values", "scan.png"},
-			want: []string{"img-values reads values from images, which only Cloudflare's Clairic does", "Set a key for Cloudflare, which does:"},
+			want: []string{"img-values reads values from images, which Clairic can do through Cloudflare or Mobius", "Set a key for Cloudflare, which does:"},
 			not:  []string{"TypeSafe"}},
 		{name: "image values on OpenAI", args: []string{"img-values", "scan.png", "--provider", "openai"},
 			want: []string{"Run it with --provider cloudflare --model clairic"}, not: []string{"liquid", "Liquid"}},
 		{name: "image values on Liquid", args: []string{"img-values", "scan.png", "--provider", "liquid"},
-			want: []string{"img-values reads values from images, which only Cloudflare's Clairic does"}, not: []string{"LIQUID_API_KEY"}},
+			want: []string{"img-values reads values from images, which Clairic can do through Cloudflare or Mobius"}, not: []string{"LIQUID_API_KEY"}},
 		{name: "image values on another Cloudflare model", cloudflare: true, args: []string{"img-values", "scan.png", "--model", "llava"},
 			want: []string{"Run it with --model clairic"}, not: []string{"liquid", "LIQUID", "set"}},
 		{name: "image passages", args: []string{"img-spans", "scan.png"},
-			want: []string{"img-spans finds passages in images, which only Cloudflare's Clairic does"}},
+			want: []string{"img-spans finds passages in images, which Clairic can do through Cloudflare or Mobius"}},
 		{name: "image, mixed questions", args: []string{"img-mixed", "scan.png"},
 			want: []string{"img-mixed asks yes-or-no, choice, or score questions and reads values from images, and no provider does both", "Split the template"}},
 		{name: "image mixed, dry run", args: []string{"img-mixed", "scan.png", "--dry-run"},
@@ -893,5 +893,38 @@ func TestValueTemplatesOnMedia(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestMobiusImageValues(t *testing.T) {
+	clearProviderEnv(t)
+	h := setup(t)
+	h.write(".decide/templates/read-name/template.json", `{"name":"read-name","description":"Read a name","input":"image","questions":{"name":{"type":"text","instructions":"Who?"}}}`)
+	h.write("scan.png", pngOf(t, 2, 2))
+	var models []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Model string
+			State *string
+			Media []struct{ Data []byte }
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.State == nil || len(body.Media) != 1 || len(body.Media[0].Data) == 0 {
+			t.Errorf("expected a string state and one inline image: %v", err)
+		}
+		models = append(models, body.Model)
+		fmt.Fprint(w, `{"model":"clairic","answers":{"name":{"type":"text","text":"Ada","found":1}}}`)
+	}))
+	defer srv.Close()
+	t.Setenv("MOBIUS_BASE_URL", srv.URL)
+	t.Setenv("MOBIUS_API_KEY", "test-key")
+	for _, flags := range [][]string{nil, {"--model", "clairic"}} {
+		args := []string{"run", "read-name", "scan.png", "--provider", "mobius", "--json"}
+		out := runReal(append(args, flags...)...)
+		if out.code != 0 || !strings.Contains(out.stdout, "Ada") {
+			t.Fatalf("%v: exit %d: %s%s", flags, out.code, out.stderr, out.stdout)
+		}
+	}
+	if !slices.Equal(models, []string{"auto", "clairic"}) {
+		t.Fatalf("models = %v, want auto then clairic", models)
 	}
 }

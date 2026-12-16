@@ -42,6 +42,10 @@ var valueProviders = []struct{ provider, model string }{{"liquid", "d1.2"}, {"cl
 // typesOf returns the question types a provider's model answers. A model
 // that questionTypes lists under another provider answers none here.
 func typesOf(provider, model string) []string {
+	// Mobius can route to Clairic by name as well as through auto.
+	if provider == "mobius" && model == "clairic" {
+		return template.ValueTypes
+	}
 	if t, ok := questionTypes[provider+" "+model]; ok {
 		return t
 	}
@@ -112,9 +116,8 @@ func valueProvider(s *template.Template, model string) string {
 	return ""
 }
 
-// mediaTakers lists the providers that take a kind of media file and
-// answer every question type in s, the default first. For a template that
-// reads values from images, that is Cloudflare's Clairic alone.
+// mediaTakers lists the providers eligible for automatic selection
+// that can read the file and answer every question, default first.
 func mediaTakers(s *template.Template, kind template.Input) []string {
 	ps := mediaProviders[kind]
 	if !s.ReadsValues() {
@@ -192,18 +195,19 @@ func checkTypes(s *template.Template, provider, model string, chosen bool) error
 	types := s.Types()
 	values := onlyValues(s)
 	media := s.Input.Media() && values
-	if answersAll(provider, model, types) && (!media || slices.Contains(mediaTakers(s, s.Input), provider)) {
+	// Mobius is opt-in. Its image route can extract values through Clairic.
+	mobiusImage := provider == "mobius" && s.Input == template.Image
+	if answersAll(provider, model, types) && (!media || mobiusImage || slices.Contains(mediaTakers(s, s.Input), provider)) {
 		return nil
 	}
 	// A model of another provider, such as --model clairic with OpenAI,
 	// says so first, since the messages below describe the model in use.
-	if owner := modelProvider(model); owner != "" && owner != provider {
+	if owner := modelProvider(model); owner != "" && typesOf(provider, model) == nil {
 		return cli.Errorf("%s is a model of %s, not %s", clean(model), providerNames[owner], providerNames[provider]).
 			Hint(fmt.Sprintf("Run it with --provider %s --model %s", owner, clean(model)))
 	}
 	if media {
-		// Liquid reads text only, so Clairic is the one provider left.
-		e := cli.Errorf("%s %s, which only Cloudflare's Clairic does", s.Name, readsFrom(s, s.Input))
+		e := cli.Errorf("%s %s, which Clairic can do through Cloudflare or Mobius", s.Name, readsFrom(s, s.Input))
 		if provider == "cloudflare" {
 			if _, err := credentials("cloudflare", false); err == nil {
 				return e.Hint("Run it with --model clairic")
@@ -216,8 +220,8 @@ func checkTypes(s *template.Template, provider, model string, chosen bool) error
 		// names the providers that read the media and answer judgments.
 		e := cli.Errorf("%s asks yes-or-no, choice, or score questions, and %s answers only text, number, date, and spans questions",
 			s.Name, modelName(provider, model))
-		if provider == "cloudflare" {
-			return e.Hint("Run it with --model " + defaultModels["cloudflare"] + ", or without --model")
+		if provider == "cloudflare" || provider == "mobius" {
+			return e.Hint("Run it with --model " + defaultModels[provider] + ", or without --model")
 		}
 		ps := mediaTakers(s, s.Input)
 		flags := make([]string, len(ps))

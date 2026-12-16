@@ -178,6 +178,8 @@ Jev is the default. Switch with `--provider mobius`, `liquid`, `cloudflare`,
 templates stay the same. Mobius Cloud routes judgments, values, and media
 through one endpoint with automatic failover. A template that reads values
 also runs on Liquid, or on Clairic when it asks nothing else.
+To extract values from images, use a template with only value questions
+and choose `--provider mobius` or `--provider cloudflare --model clairic`.
 
 | Provider | Model | Reads | Answers |
 | --- | --- | --- | --- |

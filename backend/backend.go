@@ -25,6 +25,10 @@
 //	                               and 16 MP each;   512 MB a request    50 MB when a PDF is inline
 //	                               8 MiB in all
 //
+// Mobius takes up to four inline files totaling 20 MiB before base64
+// encoding. For image extraction, use a string state and value questions
+// with the auto or clairic model.
+//
 // TypeSafe's Jev reads images only as a preview, and decide does not send
 // them yet. decide sends Liquid text only. A photo from a phone camera is
 // often more than 4 MiB: resize it for Cloudflare.
