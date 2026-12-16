@@ -75,7 +75,7 @@ func TestFilesWire(t *testing.T) {
 			t.Errorf("block %d data differs", i+1)
 		}
 	}
-	if string(got["store"]) != "false" || string(got["model"]) != `"gemini-decision-1"` || got["questions"] == nil {
+	if string(got["store"]) != "false" || string(got["model"]) != `"gemini-decision-2"` || got["questions"] == nil {
 		t.Errorf("body = %v", got)
 	}
 }

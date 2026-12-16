@@ -385,7 +385,7 @@ func TestMissingCopyIsALocalFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, _ := template.Load("invoice-check")
-	r, err := Create(&Run{Template: s, Provider: "gemini", Model: "gemini-decision-1", Sources: []string{"a.pdf"}})
+	r, err := Create(&Run{Template: s, Provider: "gemini", Model: "gemini-decision-2", Sources: []string{"a.pdf"}})
 	if err != nil {
 		t.Fatal(err)
 	}

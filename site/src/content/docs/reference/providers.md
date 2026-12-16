@@ -55,7 +55,7 @@ templates:
   ```
 
 - **Gemini Decision** by [Google](https://aistudio.google.com/docs/decisions-api),
-  with the `gemini-decision-1` model, through the Gemini Decisions API,
+  with the `gemini-decision-2` model, through the Gemini Decisions API,
   which is in beta. It is the only provider for audio, video, and PDF
   templates, and it runs image templates too. It takes files of up to
   about 70 MiB, or about 35 MiB for a PDF. Set `GEMINI_BASE_URL` to send

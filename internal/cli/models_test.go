@@ -799,7 +799,7 @@ func TestModelsGemini(t *testing.T) {
 		code   int
 		want   string
 	}{
-		{200, `{"models":[{"name":"models/gemini-decision-1"}]}`, 0, "gemini  key accepted"},
+		{200, `{"models":[{"name":"models/gemini-decision-2"}]}`, 0, "gemini  key accepted"},
 		{200, `{"data":[]}`, 1, "the answer was not what gemini sends"},
 		{400, `{"error":{"code":400,"status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}`, 1, "The gemini provider rejected GEMINI_API_KEY (status 400)"},
 		{400, `{"error":{"code":400,"message":"User location is not supported for the API use.","status":"FAILED_PRECONDITION"}}`, 1, "Could not check the gemini credentials: status 400"},
@@ -824,7 +824,7 @@ func TestModelsGemini(t *testing.T) {
 			contains(t, out.stdout+out.stderr, tc.want)
 			lacks(t, out.stdout+out.stderr, "gm-secret")
 			if tc.code == 0 {
-				contains(t, out.stdout, "gemini-decision-1", "(default)", "Gemini does not list Decisions models.")
+				contains(t, out.stdout, "gemini-decision-2", "(default)", "Gemini does not list Decisions models.")
 			}
 		})
 	}

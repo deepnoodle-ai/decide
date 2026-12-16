@@ -1,8 +1,8 @@
 // Package gemini connects decide to the Gemini Decisions API, which runs on
-// gemini-decision-1. The API is in beta, on the Gemini Developer API only.
+// gemini-decision-2. The API is in beta, on the Gemini Developer API only.
 //
 // NewTransport supplies a decide.Transport. Use it with decide.WithTransport
-// and decide.WithModel("gemini-decision-1"). The transport sends each request
+// and decide.WithModel("gemini-decision-2"). The transport sends each request
 // to POST /v1beta/decisions. Gemini's noul, choice, and score questions are
 // decide's own, so translation is small: a noul question's criteria become
 // true_description and false_description, and a score's legend keeps the

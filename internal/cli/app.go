@@ -118,11 +118,11 @@ func (a *App) interactiveStdin() bool {
 }
 
 // Default models, shown in output when no model is chosen.
-var defaultModels = map[string]string{"typesafe": "jev-latest", "liquid": "d1.2", "cloudflare": "clef", "openai": "gpt-6-luna", "gemini": "gemini-decision-1", "mobius": "auto"}
+var defaultModels = map[string]string{"typesafe": "jev-latest", "liquid": "d1.2", "cloudflare": "clef", "openai": "gpt-6-luna", "gemini": "gemini-decision-2", "mobius": "auto"}
 
 // Model names decide knows for providers that cannot list them, the default
 // first.
-var knownModels = map[string][]string{"cloudflare": {"clef", "clef-flash", "clairic", "clairic-flash"}, "openai": {"gpt-6-luna"}, "gemini": {"gemini-decision-1"}}
+var knownModels = map[string][]string{"cloudflare": {"clef", "clef-flash", "clairic", "clairic-flash"}, "openai": {"gpt-6-luna"}, "gemini": {"gemini-decision-2", "gemini-decision-1"}}
 
 // connect builds a client from environment credentials.
 func connect(provider, model string) (*decide.Client, error) {

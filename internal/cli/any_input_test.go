@@ -283,7 +283,7 @@ func TestMixedRun(t *testing.T) {
 	if out.code != 0 {
 		t.Fatalf("exit %d: %s", out.code, out.stderr)
 	}
-	contains(t, out.stderr, "Running sentiment on 3 lines and 1 image · gemini gemini-decision-1")
+	contains(t, out.stderr, "Running sentiment on 3 lines and 1 image · gemini gemini-decision-2")
 	if lines := jsonLines(t, out.stdout, false); len(lines) != 4 {
 		t.Fatalf("%d JSON lines", len(lines))
 	}

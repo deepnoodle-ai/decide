@@ -142,7 +142,7 @@ decide run sentiment notes.txt --provider cloudflare
 
 Chooses the model by name. The default is each provider's own model:
 `jev-latest` for `typesafe`, `d1.2` for `liquid`, `clef` for `cloudflare`, `gpt-6-luna` for
-`openai`, and `gemini-decision-1` for `gemini`.
+`openai`, and `gemini-decision-2` for `gemini`.
 
 ```sh
 decide run sentiment notes.txt --model jev-1.13.0
