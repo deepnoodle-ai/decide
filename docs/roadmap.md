@@ -66,7 +66,7 @@ off, or remove them, as they land.
 - [x] **OpenAI's Decisions API.** `--provider openai` and `backend.OpenAI`
       run `gpt-6-luna` through `POST /v1/decisions`, in beta.
 - [x] **Gemini's Decisions API.** `--provider gemini` and `backend.Gemini`
-      run `gemini-decision-1` through `POST /v1beta/decisions`, in beta.
+      run `gemini-decision-2` through `POST /v1beta/decisions`, in beta.
 - [x] **Media on Gemini.** Send images, audio, video, and PDFs to the
       Gemini Decisions API. `audio`, `video`, and `pdf` template inputs,
       and `invoice-check`.
