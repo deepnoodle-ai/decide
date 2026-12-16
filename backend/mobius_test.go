@@ -193,3 +193,29 @@ func TestMobiusMediaLimitsAndErrors(t *testing.T) {
 		t.Fatalf("unexpected APIError: status=%d type=%q retryAfter=%v reqID=%q", apiErr.StatusCode, apiErr.Type, apiErr.RetryAfter, apiErr.RequestID)
 	}
 }
+
+func TestMobiusImagePositions(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"model":"clairic","answers":{"name":{"type":"text","text":"Ada","span":[0,3],"found":1}}}`))
+	}))
+	defer srv.Close()
+	client, err := backend.NewClient(backend.Config{Provider: backend.Mobius, APIKey: "test-key", BaseURL: srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+	req := decide.NewRequest("Ada", decide.WithMedia(decide.Media{MIMEType: "image/png", Data: data}))
+	req.Extra = map[string]any{}
+	name := decide.Ask(req, "name", decide.Text("Who?"))
+	resp, err := client.SystemOne(t.Context(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer, err := name.From(resp)
+	if err != nil || answer.Position != nil {
+		t.Fatalf("image answer must have no position: %+v, %v", answer, err)
+	}
+	if len(req.Media) != 1 || len(req.Extra) != 0 {
+		t.Fatal("transport changed the caller's request")
+	}
+}

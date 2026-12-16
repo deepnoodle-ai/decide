@@ -427,7 +427,7 @@ func mediaCredentials(c *cli.Context, s *template.Template, provider string) err
 	}
 	e := cli.Errorf("%s reads %s, which TypeSafe does not take", s.Name, source.MediaPlural(s.Input))
 	if s.ReadsValues() {
-		e = cli.Errorf("%s %s, which only Cloudflare's Clairic does", s.Name, readsFrom(s, s.Input))
+		e = cli.Errorf("%s %s, which Clairic can do through Cloudflare or Mobius", s.Name, readsFrom(s, s.Input))
 	}
 	var b strings.Builder
 	if len(ok) == 1 {

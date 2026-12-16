@@ -137,7 +137,10 @@ type leaf struct {
 }
 
 func newSourceChecker(req *Request) *sourceChecker {
-	c := &sourceChecker{media: len(req.Media) > 0}
+	// A System One transport may already have encoded the attachments
+	// in the reserved wire field. Neither form has text positions.
+	_, inline := req.Extra["media"]
+	c := &sourceChecker{media: len(req.Media) > 0 || inline}
 	if s, ok := req.State.(string); ok {
 		c.isString, c.str = true, s
 		return c
