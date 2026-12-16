@@ -30,7 +30,7 @@ func TestLiveAllPrimitives(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := decide.NewClient(decide.WithoutEnvironment(), decide.WithTransport(transport), decide.WithModel("gemini-decision-1"))
+	client, err := decide.NewClient(decide.WithoutEnvironment(), decide.WithTransport(transport), decide.WithModel("gemini-decision-2"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestLiveMedia(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := decide.NewClient(decide.WithoutEnvironment(), decide.WithTransport(transport), decide.WithModel("gemini-decision-1"))
+	client, err := decide.NewClient(decide.WithoutEnvironment(), decide.WithTransport(transport), decide.WithModel("gemini-decision-2"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestLiveAudioFormats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := decide.NewClient(decide.WithoutEnvironment(), decide.WithTransport(transport), decide.WithModel("gemini-decision-1"))
+	client, err := decide.NewClient(decide.WithoutEnvironment(), decide.WithTransport(transport), decide.WithModel("gemini-decision-2"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestLiveVideoFormats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := decide.NewClient(decide.WithoutEnvironment(), decide.WithTransport(transport), decide.WithModel("gemini-decision-1"))
+	client, err := decide.NewClient(decide.WithoutEnvironment(), decide.WithTransport(transport), decide.WithModel("gemini-decision-2"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -187,7 +187,7 @@ also runs on Liquid, or on Clairic when it asks nothing else.
 | [Clef](https://developers.cloudflare.com/workers-ai/models/clef/) by Cloudflare | `clef`, `clef-flash` | text, images | judgments |
 | [Clairic](https://developers.cloudflare.com/workers-ai/models/clairic/) by Cloudflare | `clairic`, `clairic-flash` | text, images | values |
 | [GPT-6 Luna](https://developers.openai.com/api/docs/guides/decisions) by OpenAI | `gpt-6-luna` | text, images | judgments |
-| [Gemini Decision](https://aistudio.google.com/docs/decisions-api) by Google | `gemini-decision-1` | text, images, audio, video, PDFs | judgments |
+| [Gemini Decision](https://aistudio.google.com/docs/decisions-api) by Google | `gemini-decision-2` | text, images, audio, video, PDFs | judgments |
 
 The [providers page](https://decide.deepnoodle.ai/reference/providers/)
 lists keys, file formats, and size limits, and shows how to point

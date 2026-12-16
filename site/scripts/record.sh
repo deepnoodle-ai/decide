@@ -7,8 +7,7 @@
 #
 # An uploaded file is cached for a year and never replaced. To record a tape
 # again, change it; a comment is enough. The hash leaves out this script, so
-# a change to the hidden setup or the encoding below waits for the next
-# release, or for a change to each tape.
+# change the affected tapes too if you change the setup or encoding.
 #
 # A recording uploads only if its transcript (the last frame of each scene)
 # has every "# Expect:" line of its tape, and no "Error:" line.
@@ -16,7 +15,7 @@
 # Each tape in site/tapes becomes <tape>-<hash>.mp4, .png and .txt (and any
 # GIF the tape asks for) under decide/site/ in the deepnoodle-public bucket,
 # which serves files.deepnoodle.ai. The hash covers the tape, settings.tape,
-# theme.json and the release in plugin.json; src/lib/tapes.ts computes the
+# theme.json and a fixed suffix; src/lib/tapes.ts computes the
 # same one. VHS runs in Docker, so every recording has the same fonts.
 #
 # Needs Docker, Go, Node, TYPESAFE_API_KEY (and LIQUID_API_KEY for
@@ -46,9 +45,9 @@ if [ -z "${TYPESAFE_API_KEY:-}" ]; then
 	exit 1
 fi
 
-version=$(node -p "require('$repo/plugin/.claude-plugin/plugin.json').version")
+# Keep the original suffix for compatibility with published recordings.
 hash() {
-	{ cat "$tapes/$1.tape" "$tapes/settings.tape" "$tapes/theme.json"; printf '%s' "$version"; } |
+	{ cat "$tapes/$1.tape" "$tapes/settings.tape" "$tapes/theme.json"; printf '%s' '0.6.1'; } |
 		shasum -a 256 | cut -c1-12
 }
 

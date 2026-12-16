@@ -92,7 +92,7 @@ const (
 	// OpenAI uses the Decisions API, in beta. The default model is gpt-6-luna.
 	OpenAI Provider = "openai"
 	// Gemini uses the Gemini Decisions API, in beta. The default model is
-	// gemini-decision-1.
+	// gemini-decision-2.
 	Gemini Provider = "gemini"
 	// Mobius uses Mobius Cloud's managed System One endpoint at
 	// https://api.mobiusops.com/decisions. The default model is auto, which
@@ -182,7 +182,7 @@ func NewClient(cfg Config, opts ...decide.ClientOption) (*decide.Client, error) 
 			APIKey: cfg.APIKey, BaseURL: cfg.BaseURL, HTTPClient: cfg.HTTPClient, UserAgent: cfg.UserAgent,
 		})
 		if model == "" {
-			model = "gemini-decision-1"
+			model = "gemini-decision-2"
 		}
 	case Mobius:
 		transport, err = newMobiusTransport(cfg)

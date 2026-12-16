@@ -126,7 +126,7 @@ func TestGeminiProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a, err := billing.From(resp); err != nil || a.Noul != 0.93 || path != "/v1beta/decisions" || model != "gemini-decision-1" || apiKey != testKey {
+	if a, err := billing.From(resp); err != nil || a.Noul != 0.93 || path != "/v1beta/decisions" || model != "gemini-decision-2" || apiKey != testKey {
 		t.Fatalf("gemini backend: path %q model %q answer %+v %v", path, model, a, err)
 	}
 }

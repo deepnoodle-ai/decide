@@ -19,7 +19,7 @@ func TestEncodeRequestAllocations(t *testing.T) {
 	req := decide.NewRequest(map[string]string{"supplier": "Acme"},
 		decide.WithMedia(decide.Media{MIMEType: "application/pdf", Data: file}), decide.WithRequestExtra("store", false))
 	decide.Ask(req, "a", decide.Noul("Does the total match?"))
-	req.Model = "gemini-decision-1"
+	req.Model = "gemini-decision-2"
 	res := testing.Benchmark(func(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {

@@ -6,6 +6,11 @@ may change the library API and the CLI.
 
 ## [Unreleased]
 
+### Changed
+
+- **Gemini defaults to Gemini Decision 2** (`gemini-decision-2`), same API and price.
+  Answers cached from Decision 1 are asked and billed again; `--model gemini-decision-1` stays on it.
+
 ## [0.7.0] - 2026-12-15
 
 Mobius Cloud joins the supported decision providers, routing judgments,

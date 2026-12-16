@@ -66,7 +66,7 @@ func TestRunPDFTemplateOnGemini(t *testing.T) {
 	if out.code != 0 {
 		t.Fatalf("exit %d: %s", out.code, out.stderr)
 	}
-	contains(t, out.stderr, "Running invoice-check on 1 PDF · gemini gemini-decision-1", "Skipped 1 file (not a readable PDF): ", "fake.pdf")
+	contains(t, out.stderr, "Running invoice-check on 1 PDF · gemini gemini-decision-2", "Skipped 1 file (not a readable PDF): ", "fake.pdf")
 	if len(*bodies) != 1 {
 		t.Fatalf("%d requests", len(*bodies))
 	}
@@ -107,7 +107,7 @@ func TestImageProviderFollowsCredentials(t *testing.T) {
 	if out.code != 0 {
 		t.Fatalf("exit %d: %s", out.code, out.stderr)
 	}
-	contains(t, out.stderr, "· gemini gemini-decision-1")
+	contains(t, out.stderr, "· gemini gemini-decision-2")
 	raw, _ := json.Marshal((*bodies)[0]["input"])
 	if !strings.Contains(string(raw), `"type":"image"`) {
 		t.Fatalf("input = %s", raw)

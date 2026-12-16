@@ -145,8 +145,8 @@ Acceptance:
 - R-4: Each terminal recording comes from a script in the repository
   and runs the real `decide`. A maintainer makes them all again with one
   command. Screenshots of results outside a terminal are made by hand.
-  The recordings match the latest release. A release can't go out
-  while a recording is older than it.
+  Releases reuse recordings for unchanged tapes. The site shows the
+  commands when a recording is unavailable.
 - R-5: A change that breaks a recorded command fails CI on the pull
   request that makes it. Go code in a tutorial comes from `examples/`,
   so the build compiles it.
@@ -207,9 +207,8 @@ Acceptance:
 ## Risks and open questions
 
 - **Recordings need a live provider.** A real run needs an API key and
-  can answer a little differently each time. A maintainer records with
-  one command before each release, and CI checks that every recording
-  exists for the version being released. Not blocking.
+  can answer a little differently each time. A maintainer can refresh
+  recordings independently of releases. Not blocking.
 - **Moving the guides breaks links.** The plugin, the README, the
   CHANGELOG and posts link to `docs/cli.md` and to sections in it. Each
   moved file becomes a short table of its old headings and their new

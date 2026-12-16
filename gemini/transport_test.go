@@ -27,7 +27,7 @@ func newClient(t *testing.T, handler http.HandlerFunc, opts ...decide.ClientOpti
 		t.Fatal(err)
 	}
 	all := []decide.ClientOption{decide.WithoutEnvironment(), decide.WithTransport(transport),
-		decide.WithModel("gemini-decision-1"), decide.WithRetryBackoff(0, 0)}
+		decide.WithModel("gemini-decision-2"), decide.WithRetryBackoff(0, 0)}
 	client, err := decide.NewClient(append(all, opts...)...)
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +66,7 @@ func TestTranslatesRequestAndAnswers(t *testing.T) {
 	if path != "/prefix/v1beta/decisions" || apiKey != key || auth != "" || !errors.Is(err, decide.ErrInvalidAnswer) {
 		t.Fatalf("path %q key %q auth %q err %v", path, apiKey, auth, err)
 	}
-	want := `{"input":"{\"ticket\":\"Order #123 arrived broken. Refund me.\"}","model":"gemini-decision-1","questions":{` +
+	want := `{"input":"{\"ticket\":\"Order #123 arrived broken. Refund me.\"}","model":"gemini-decision-2","questions":{` +
 		`"plain":{"instructions":"Is it polite?","type":"noul"},` +
 		`"refund":{"criteria":{"false_description":"anything else","true_description":"they want money back"},"instructions":"Is the customer asking for a refund?","type":"noul"},` +
 		`"topic":{"criteria":{"billing":"payments","other":"","shipping":"delivery"},"instructions":"What is it about?","type":"choice"},` +
@@ -93,7 +93,7 @@ func TestTranslatesRequestAndAnswers(t *testing.T) {
 	if level, _ := s.Legend["2"].(map[string]any); level["level"] != "high" {
 		t.Fatalf("legend keeps the level as asked: %#v", s.Legend["2"])
 	}
-	if resp.Model != "gemini-decision-1" || resp.RequestID != "req_123" || resp.Usage.InputTokens != 398 {
+	if resp.Model != "gemini-decision-2" || resp.RequestID != "req_123" || resp.Usage.InputTokens != 398 {
 		t.Fatalf("response %+v", resp)
 	}
 	if !strings.Contains(string(resp.Raw), `"total_input_tokens":398`) {

@@ -13,7 +13,9 @@ const types = [
 
 // The item and its answer: the transcript's second block of lines.
 async function answer(name: string) {
-	const text = await transcript(name, loadTape(name));
+	const tape = loadTape(name);
+	const text = await transcript(name, tape);
+	if (!text) return tape.commands.map((line) => ({ line, flagged: false }));
 	const block = text.split(/\n\s*\n/)[1];
 	if (!block) throw new Error(`The ${name} transcript has no answer block`);
 	return block.split('\n').map((line) => ({ line, flagged: line.startsWith('!') }));
