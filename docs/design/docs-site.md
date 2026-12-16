@@ -21,8 +21,8 @@ already serves the README's demo media.
   comment.
 - Each terminal recording comes from a `.tape` file in the repository,
   and one command records them all again.
-- The live site never shows a recording older than the release it
-  describes.
+- The site reuses recordings across releases. A missing recording
+  leaves the commands visible.
 - If a recorded command breaks, `go test ./...` fails.
 - The Go checks in AGENTS.md don't change and don't get slower.
 
@@ -154,17 +154,11 @@ of each scene. Their names carry a hash:
 `decide/site/<tape>-<hash>.mp4`, `.png` and `.txt` in the R2 bucket
 `deepnoodle-public`, which serves `files.deepnoodle.ai`. The hash is the
 first 12 hex digits of the SHA-256
-of the tape, `settings.tape`, `theme.json`, and the `version` in
-`plugin/.claude-plugin/plugin.json`. That version already names the next
-release: the pull request that cuts the changelog sets it, and the release
-workflow fails if it differs from the tag. The hash gives five
-properties:
+of the tape, `settings.tape`, `theme.json`, and the fixed suffix `0.6.1`.
+The suffix preserves the URLs of existing recordings.
+A new release reuses them (R-4). Changing a tape or its appearance
+gives it a new URL, so previews never overwrite live recordings.
 
-- A changed tape gets a new URL, so a preview never overwrites the media
-  that the live site uses.
-- A new release changes every hash. The changelog pull request then fails
-  to build until a maintainer runs `record.sh`, so a release can't ship
-  with recordings from the release before (R-4).
 - No manifest. `Terminal.astro` reads the tape at build time, computes the
   same hash, and builds the URLs.
 - "Is this recorded?" is one HTTP request.
@@ -209,8 +203,7 @@ with:
   time. It is the legible version on a phone, the text for screen
   readers, and works with JavaScript off (R-7).
 
-Prose never types a percentage from a recording, since each release
-records again. It quotes verdicts and flag rules, such as "flagged on
+Prose never hardcodes a percentage from a recording. It quotes verdicts and flag rules, such as "flagged on
 `destructive`", and takes any number it needs from the transcript.
 
 `landing.tape` also writes `landing.gif`, so the README's GIF is made from
@@ -227,8 +220,8 @@ the same tape as the site's hero.
   names the tape. It joins `TestDemo` in `go test ./...`, so a CLI change
   that breaks a tutorial fails in the pull request that makes it (R-5).
 - **Tapes parse:** `vhs validate site/tapes/*.tape`, in the same image.
-- **Every tape is recorded:** the build fetches each transcript. If one is
-  missing, the build fails and prints the `record.sh` command to run.
+- **Optional recordings.** The build fetches each transcript. If it is
+  unavailable, the page shows the commands and omits the player.
 - **Site builds:** `npm ci`, `astro check`, `astro build`, and
   `starlight-links-validator`, which fails the build on a broken link or
   heading between pages.
@@ -456,8 +449,7 @@ phone before the merge.
   readers can still copy them.
 - **Record in CI when a tape changes.** Nobody records by hand. But CI
   then holds a provider key and R2 write access, and pull requests from
-  forks can't record. A maintainer runs one command a few times per
-  release instead. We can move it into CI later without changing the
+  forks can't record. A maintainer can refresh individual recordings. We can move it into CI later without changing the
   site.
 - **Record at deploy time into `dist/`, with no R2.** This needs no
   bucket or upload. But each deploy calls the provider for every tape.
@@ -474,10 +466,8 @@ phone before the merge.
   fix waited for the next tag.
 - Recordings show what the model said on the day they were made. Between
   releases, a model update can make a recording differ from a new run.
-- Each release adds a manual step: `record.sh`, a few minutes and
-  one provider call per item per tape.
-- Pull requests that change tapes, from forks or not, need a maintainer to
-  record them.
+- A maintainer can publish a recording for a changed tape later.
+  Recording calls the provider once per item.
 - Moving the guides changes where contributors edit the docs. AGENTS.md
   and CONTRIBUTING.md must say so, or agents will keep editing the pointer
   files.

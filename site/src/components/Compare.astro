@@ -25,7 +25,7 @@
 import { loadTape, transcript } from '../lib/tapes';
 
 const first = await transcript('triage-check', loadTape('triage-check'));
-const took = first.match(/answered.*?(\d+(?:\.\d+)?m?s)\s*$/m)?.[1];
+const took = first?.match(/answered.*?(\d+(?:\.\d+)?m?s)\s*$/m)?.[1];
 
 const reasons = [
 	{

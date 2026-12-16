@@ -24,30 +24,37 @@ const text = await transcript(name, tape);
 const hasCaption = Astro.slots.has('default');
 ---
 
-<div class:list={['term-wrap', { compact }]}>
-	<TerminalFrame title={title} label={label} commands={tape.commands} transcript={text} cols={tape.cols} compact={compact} lights={lights}>
-		<Fragment slot="tabs"><slot name="tabs" /></Fragment>
-		<Fragment slot="controls">
-			<button class="term-play" type="button" data-term-play hidden>
-				<svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3v10l8.5-5z" /></svg>
-				<svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z" /></svg>
-				<span class="term-play-text">Play</span>
-			</button>
-			<span class="term-progress" aria-hidden="true"><i></i></span>
-		</Fragment>
-		<video
-			data-term
-			muted
-			loop
-			playsinline
-			preload="none"
-			poster={tape.png}
-			src={tape.mp4}
-			width={tape.width / 2}
-			height={tape.height / 2}
-			style={`--w: ${tape.width / 2}`}
-			aria-hidden="true"></video>
-	</TerminalFrame>
+<div class:list={['term-wrap', { compact, recorded: !!text }]}>
+	{!text ? (
+		<TerminalFrame title={title} label={title} cols={tape.cols} lights={lights}>
+			<Fragment slot="tabs"><slot name="tabs" /></Fragment>
+			<pre>{tape.commands.join('\n')}</pre>
+		</TerminalFrame>
+	) : (
+		<TerminalFrame title={title} label={label} commands={tape.commands} transcript={text} cols={tape.cols} compact={compact} lights={lights}>
+			<Fragment slot="tabs"><slot name="tabs" /></Fragment>
+			<Fragment slot="controls">
+				<button class="term-play" type="button" data-term-play hidden>
+					<svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3v10l8.5-5z" /></svg>
+					<svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z" /></svg>
+					<span class="term-play-text">Play</span>
+				</button>
+				<span class="term-progress" aria-hidden="true"><i></i></span>
+			</Fragment>
+			<video
+				data-term
+				muted
+				loop
+				playsinline
+				preload="none"
+				poster={tape.png}
+				src={tape.mp4}
+				width={tape.width / 2}
+				height={tape.height / 2}
+				style={`--w: ${tape.width / 2}`}
+				aria-hidden="true"></video>
+		</TerminalFrame>
+	)}
 	{hasCaption && <div class="term-caption"><slot /></div>}
 </div>
 
@@ -59,7 +66,7 @@ const hasCaption = Astro.slots.has('default');
 		margin: 0;
 	}
 	/* The video holds its own padding, so the screen is all video. */
-	.term-wrap :global(.term-screen) {
+	.recorded :global(.term-screen) {
 		padding: 0;
 	}
 	video {
@@ -126,7 +133,7 @@ const hasCaption = Astro.slots.has('default');
 
 	/* Phones: the video at 0.75 of its size, cut at the right. The transcript is the legible version. */
 	@media (max-width: 49.99rem) {
-		.term-wrap :global(.term-screen) {
+		.recorded :global(.term-screen) {
 			padding: 0;
 		}
 		video {

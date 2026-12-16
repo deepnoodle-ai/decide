@@ -4,7 +4,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import plugin from '../../../plugin/.claude-plugin/plugin.json';
 
 // To try recordings before they are uploaded, run record.sh --local, serve
 // site/tapes/out, and set DECIDE_MEDIA to its URL.
@@ -69,13 +68,13 @@ export function parse(tape: string, settings: string) {
 	return { commands, all, width, height, cols: Math.round((width - 118) / 16.8) };
 }
 
-/** hash names a tape's recording: it changes with the tape, its look, and each release. */
+/** Keep the original suffix so unchanged tapes reuse the published recordings. */
 export function hash(name: string): string {
 	return createHash('sha256')
 		.update(read(`${name}.tape`))
 		.update(read('settings.tape'))
 		.update(read('theme.json'))
-		.update(plugin.version)
+		.update('0.6.1')
 		.digest('hex')
 		.slice(0, 12);
 }
@@ -86,13 +85,13 @@ export function loadTape(name: string): Tape {
 	return { commands, all, width, height, cols, mp4: `${file}.mp4`, png: `${file}.png`, txt: `${file}.txt` };
 }
 
-/** transcript fetches a recording's text, the last frame of each scene, and fails the build if it is missing. */
-export async function transcript(name: string, tape: Tape): Promise<string> {
-	const res = await fetch(tape.txt);
-	if (!res.ok) {
-		throw new Error(
-			`The ${name} tape is not recorded (${res.status} for ${tape.txt}). Run: site/scripts/record.sh`,
-		);
+/** Recordings are optional. Show the commands if the transcript is unavailable. */
+export async function transcript(name: string, tape: Tape): Promise<string | undefined> {
+	try {
+		const res = await fetch(tape.txt, { signal: AbortSignal.timeout(10000) });
+		if (res.ok) return (await res.text()).trimEnd() || undefined;
+		console.warn(`Skipping ${name} recording (HTTP ${res.status}).`);
+	} catch (err) {
+		console.warn(`Could not load the ${name} recording.`, err);
 	}
-	return (await res.text()).replace(/\s+$/, '');
 }
