@@ -51,6 +51,8 @@ Before v1, any release may change the library API and the CLI.
      names the decide release the Claude Code plugin needs, and Claude Code
      offers users an update only when it changes. The release fails if it
      differs from the tag.
+   - Update `release` in [site/src/content/docs/index.mdx](../site/src/content/docs/index.mdx)
+     to summarize the release for the site's landing banner.
    - Releases reuse existing terminal recordings. If a recorded command's
      output changed, update its tape (a comment changes the hash) and run
      `site/scripts/record.sh TAPE_NAME`. A missing recording shows the
