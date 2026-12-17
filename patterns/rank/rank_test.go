@@ -276,7 +276,7 @@ func TestFromResponseWithFake(t *testing.T) {
 		t.Fatal(err)
 	}
 	o, err := rank.FromResponse(resp, "relevant")
-	if err != nil || o.Noul != 0.72 || o.Model != "jev-1.13.0" {
+	if err != nil || o.Noul != 0.72 || o.Model != "jev-1.16.0" {
 		t.Fatalf("fake response: %+v, %v", o, err)
 	}
 	srv.Answer("relevant", decidetest.NoulAnswer(1.25))

@@ -234,7 +234,7 @@ func TestSuccessLogOmitsStatus(t *testing.T) {
 			t.Fatal(err)
 		}
 		out := logs.String()
-		if strings.Contains(out, "status=") || strings.Count(out, "request_id=req_") != 1 || !strings.Contains(out, "resolved_model=jev-1.13.0") {
+		if strings.Contains(out, "status=") || strings.Count(out, "request_id=req_") != 1 || !strings.Contains(out, "resolved_model=jev-1.16.0") {
 			t.Fatalf("success record:\n%s", out)
 		}
 	})

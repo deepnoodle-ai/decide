@@ -118,7 +118,7 @@ func (a *App) interactiveStdin() bool {
 }
 
 // Default models, shown in output when no model is chosen.
-var defaultModels = map[string]string{"typesafe": "jev-latest", "liquid": "d1.2", "cloudflare": "clef", "openai": "gpt-6-luna", "gemini": "gemini-decision-2", "mobius": "auto"}
+var defaultModels = map[string]string{"typesafe": "jev-1.16.0", "liquid": "d1.2", "cloudflare": "clef", "openai": "gpt-6-luna", "gemini": "gemini-decision-2", "mobius": "auto"}
 
 // Model names decide knows for providers that cannot list them, the default
 // first.

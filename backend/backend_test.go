@@ -57,7 +57,7 @@ func TestSwitchProviders(t *testing.T) {
 		model    string
 		want     string
 	}{
-		{backend.TypeSafe, "", "jev-latest"}, {backend.TypeSafe, "jev-pinned", "jev-pinned"},
+		{backend.TypeSafe, "", "jev-1.16.0"}, {backend.TypeSafe, "jev-pinned", "jev-pinned"},
 		{backend.Cloudflare, "", "clef"}, {backend.Cloudflare, "clef-flash", "clef-flash"},
 	} {
 		cfg := backend.Config{Provider: tc.provider, APIKey: testKey, BaseURL: srv.URL, Model: tc.model}
@@ -203,7 +203,7 @@ func ExampleNewClient() {
 		fmt.Println(provider, resp.Model, answer.Noul)
 	}
 	// Output:
-	// typesafe jev-latest 0.93
+	// typesafe jev-1.16.0 0.93
 	// cloudflare clef 0.93
 }
 

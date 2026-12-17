@@ -31,7 +31,7 @@ func newRun(t *testing.T, texts ...string) *Run {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := Create(&Run{Template: s, Provider: "typesafe", Model: "jev-latest", Sources: []string{"stdin"}})
+	r, err := Create(&Run{Template: s, Provider: "typesafe", Model: "jev-1.16.0", Sources: []string{"stdin"}})
 	if err != nil {
 		t.Fatal(err)
 	}

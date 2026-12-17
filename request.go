@@ -459,7 +459,7 @@ func invalidRequest(msg string) error {
 
 // Response is the result of POST /v1/systemone.
 type Response struct {
-	Model     string // resolved version, e.g. "jev-1.13.0"
+	Model     string // resolved version, e.g. "jev-1.16.0"
 	Answers   map[string]Answer
 	Usage     Usage
 	RequestID string                     // x-typesafe-request-id

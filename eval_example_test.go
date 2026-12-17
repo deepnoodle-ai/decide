@@ -24,7 +24,7 @@ func ExampleEval() {
 		panic(err)
 	}
 	fmt.Println(e.Answer.Noul, e.Response.Model)
-	// Output: 0.9 jev-1.13.0
+	// Output: 0.9 jev-1.16.0
 }
 
 func ExamplePick() {

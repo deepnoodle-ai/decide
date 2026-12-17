@@ -237,7 +237,7 @@ func TestCacheModelVersions(t *testing.T) {
 		t.Fatalf("exit %d: %s", out.code, out.stderr)
 	}
 
-	// The model behind jev-latest moves. A run with every answer cached
+	// The resolved model behind the requested name moves. A run with every answer cached
 	// sends nothing, so it can't see the upgrade, and reuses the answers.
 	versioned(h, "jev-1.14.0")
 	out := h.run("", "run", "code-risk", "src", "--fail-on", "flagged", "--dry-run")

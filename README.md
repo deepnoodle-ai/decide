@@ -63,7 +63,7 @@ echo 'rm -rf ~/' | decide run command-risk
 ```
 
 ```
-Running command-risk on 1 line · typesafe jev-latest
+Running command-risk on 1 line · typesafe jev-1.16.0
 
 stdin:1  rm -rf ~/
 ! destructive  yes     98%
@@ -173,7 +173,7 @@ repository with planted problems.
 
 ## Six providers, one set of commands
 
-Jev is the default. Switch with `--provider mobius`, `liquid`, `cloudflare`,
+Jev 1.16 is the default. Switch with `--provider mobius`, `liquid`, `cloudflare`,
 `openai`, or `gemini`, or set `DECIDE_PROVIDER` once. The commands and
 templates stay the same. Mobius Cloud routes judgments, values, and media
 through one endpoint with automatic failover. A template that reads values
@@ -184,7 +184,7 @@ and choose `--provider mobius` or `--provider cloudflare --model clairic`.
 | Provider | Model | Reads | Answers |
 | --- | --- | --- | --- |
 | [Mobius Cloud](https://mobiusops.com) | `auto` | text, images, audio, video, PDFs | judgments and values |
-| [Jev](https://docs.typesafe.ai/introduction) by TypeSafe | `jev-latest` | text | judgments |
+| [Jev 1.16](https://docs.typesafe.ai/models) by TypeSafe | `jev-1.16.0` | text | judgments |
 | [d1](https://docs.liquid.ai/lfm/models/d1) by Liquid | `d1.2` | text | judgments and values |
 | [Clef](https://developers.cloudflare.com/workers-ai/models/clef/) by Cloudflare | `clef`, `clef-flash` | text, images | judgments |
 | [Clairic](https://developers.cloudflare.com/workers-ai/models/clairic/) by Cloudflare | `clairic`, `clairic-flash` | text, images | values |

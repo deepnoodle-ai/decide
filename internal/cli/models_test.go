@@ -42,13 +42,14 @@ func clearProviderEnv(t *testing.T) {
 const typeSafeChecked = "Checked by listing models.\nNot checked: running decisions, credit, or access to a model."
 
 func TestModelsTypeSafe(t *testing.T) {
+	t.Setenv("TYPESAFE_BASE_URL", "")
 	h := setup(t)
 	out := h.run("", "models")
 	if out.code != 0 {
 		t.Fatalf("exit %d, stderr %q", out.code, out.stderr)
 	}
-	contains(t, out.stdout, "typesafe  key accepted", "jev-latest", "(default)", "jev-preview",
-		"decide run sentiment notes.txt --model jev-latest", typeSafeChecked)
+	contains(t, out.stdout, "typesafe  key accepted", "jev-1.16.0", "(default)", "jev-latest", "jev-preview",
+		"decide run sentiment notes.txt --model jev-1.16.0", typeSafeChecked)
 	var gets, posts int
 	for _, r := range h.server.Requests() {
 		switch {
@@ -90,7 +91,7 @@ func TestModelsJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out.stdout), &got); err != nil {
 		t.Fatalf("stdout is not one JSON object: %v\n%q", err, out.stdout)
 	}
-	if got.Provider != "typesafe" || !got.Listed || got.Checked != "list models" || got.Default != "jev-latest" || len(got.Models) != 2 {
+	if got.Provider != "typesafe" || !got.Listed || got.Checked != "list models" || got.Default != "jev-1.16.0" || len(got.Models) != 2 {
 		t.Fatalf("unexpected JSON: %+v", got)
 	}
 	if got.Models[1].Name != "jev-\x1b[31mred" {
@@ -838,6 +839,7 @@ func TestModelsLiquid(t *testing.T) {
 		want   string
 	}{
 		{200, `{"models":[{"name":"d1.2"},{"name":"d1.2-ultra"}]}`, 0, "liquid  key accepted"},
+		{200, `{"models":[{"name":"d1.2-ultra"}]}`, 0, "liquid  key accepted"},
 		{200, `{"data":[]}`, 1, "the answer was not what liquid sends"},
 		{401, `{"error":{"message":"invalid key"}}`, 1, "The liquid provider rejected LIQUID_API_KEY (status 401)"},
 	} {
@@ -861,12 +863,54 @@ func TestModelsLiquid(t *testing.T) {
 			contains(t, out.stdout+out.stderr, tc.want)
 			lacks(t, out.stdout+out.stderr, "liquid_secret")
 			if tc.code == 0 {
-				contains(t, out.stdout, "d1.2", "(default)", "d1.2-ultra",
+				contains(t, out.stdout, "d1.2-ultra",
 					"decide run sentiment notes.txt --provider liquid --model d1.2", typeSafeChecked)
+				if strings.Contains(tc.body, `"d1.2"`) {
+					contains(t, out.stdout, "d1.2", "(default)")
+				}
 			}
 			if tc.status == 401 {
 				contains(t, out.stderr, "Check that LIQUID_API_KEY holds a valid key.", "decide models --provider liquid")
 			}
 		})
 	}
+}
+
+func TestModelsTypeSafeDefaultDisplay(t *testing.T) {
+	t.Run("listed default is not duplicated", func(t *testing.T) {
+		t.Setenv("TYPESAFE_BASE_URL", "")
+		h := setup(t)
+		h.server = decidetest.NewServer(t, decidetest.WithModels(
+			decide.Model{Name: "jev-1.16.0"},
+			decide.Model{Name: "jev-latest"},
+		))
+		out := h.run("", "models")
+		if out.code != 0 {
+			t.Fatalf("exit %d, stderr %q", out.code, out.stderr)
+		}
+		if n := strings.Count(out.stdout, "  jev-1.16.0"); n != 1 {
+			t.Fatalf("want jev-1.16.0 listed once, got %d:\n%s", n, out.stdout)
+		}
+		contains(t, out.stdout, "jev-1.16.0   (default)")
+	})
+	t.Run("regional host includes default", func(t *testing.T) {
+		h := setup(t)
+		t.Setenv("TYPESAFE_BASE_URL", "https://api.us.typesafe.ai")
+		out := h.run("", "models")
+		if out.code != 0 {
+			t.Fatalf("exit %d, stderr %q", out.code, out.stderr)
+		}
+		contains(t, out.stdout, "  jev-1.16.0    (default)", "  jev-latest", "  jev-preview")
+	})
+	t.Run("custom host does not inject jev default", func(t *testing.T) {
+		h := setup(t)
+		h.server = decidetest.NewServer(t, decidetest.WithModels(decide.Model{Name: "my-model"}))
+		t.Setenv("TYPESAFE_BASE_URL", "https://gateway.example.com")
+		out := h.run("", "models")
+		if out.code != 0 {
+			t.Fatalf("exit %d, stderr %q", out.code, out.stderr)
+		}
+		contains(t, out.stdout, "  my-model", "decide run sentiment notes.txt --model my-model")
+		lacks(t, out.stdout, "jev-1.16.0")
+	})
 }

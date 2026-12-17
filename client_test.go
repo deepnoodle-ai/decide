@@ -77,7 +77,7 @@ func TestEnvironment(t *testing.T) {
 		t.Setenv("TYPESAFE_DEFAULT_MODEL", " ")
 		t.Setenv("TYPESAFE_LOG_LEVEL", " ")
 		c, err := decide.NewClient()
-		if err != nil || !strings.Contains(c.String(), "model: jev-latest") || !strings.Contains(c.String(), "https://api.typesafe.ai") {
+		if err != nil || !strings.Contains(c.String(), "model: jev-1.16.0") || !strings.Contains(c.String(), "https://api.typesafe.ai") {
 			t.Fatalf("defaults: %v %v", c, err)
 		}
 	})
@@ -91,7 +91,7 @@ func TestEnvironment(t *testing.T) {
 			t.Fatalf("err %v", err)
 		}
 		c, err := decide.NewClient(decide.WithoutEnvironment(), decide.WithAPIKey(envKey))
-		if err != nil || !strings.Contains(c.String(), "model: jev-latest") || !strings.Contains(c.String(), "https://api.typesafe.ai") {
+		if err != nil || !strings.Contains(c.String(), "model: jev-1.16.0") || !strings.Contains(c.String(), "https://api.typesafe.ai") {
 			t.Fatalf("env leaked: %v %v", c, err)
 		}
 	})

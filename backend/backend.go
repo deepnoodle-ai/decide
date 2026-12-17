@@ -86,7 +86,7 @@ import (
 type Provider string
 
 const (
-	// TypeSafe uses the TypeSafe System One API. The default model is jev-latest.
+	// TypeSafe uses the TypeSafe System One API. The default model is jev-1.16.0.
 	TypeSafe Provider = "typesafe"
 	// Liquid uses Liquid's decisions API, which implements the System One
 	// API at https://api.liquid.ai/decisions. The default model is d1.2.
@@ -150,7 +150,7 @@ func NewClient(cfg Config, opts ...decide.ClientOption) (*decide.Client, error) 
 		}
 		transport, err = newSystemOne(cfg, TypeSafe, "")
 		if model == "" {
-			model = "jev-latest"
+			model = "jev-1.16.0"
 		}
 	case Liquid:
 		if cfg.AccountID != "" {

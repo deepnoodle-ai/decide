@@ -6,6 +6,12 @@ may change the library API and the CLI.
 
 ## [Unreleased]
 
+### Changed
+
+- The client, `backend.TypeSafe`, and the CLI now default to Jev 1.16 (`jev-1.16.0`),
+  TypeSafe's first LTSafe release. New runs ask and pay again for items cached under
+  `jev-latest`; use `--model jev-latest` to stay on the alias and reuse its cache.
+
 ## [0.8.0] - 2026-12-15
 
 ### Changed

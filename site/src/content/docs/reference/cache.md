@@ -27,11 +27,11 @@ the same provider and model name. Each question is kept on its own:
 
 ## When the model changes
 
-Answers are kept by the model name you ask for, such as `jev-latest`. When
-decide sees that the model behind a name has changed, it asks again. To ask
-fresh yourself, add `--no-cache`. To keep answers from one version, name
-it, such as `--model jev-1.13.0`. Workers AI names no version, so Clef
-answers stay until `--no-cache`.
+Answers are kept by the model name you ask for, such as `jev-1.16.0` or
+`jev-latest`. When decide sees that the model behind an alias has changed,
+it asks again. To ask fresh yourself, add `--no-cache`. To keep answers from
+a specific version, name it, such as `--model jev-1.14.0`. Workers AI names no
+version, so Clef answers stay until `--no-cache`.
 
 ## Where it lives
 
