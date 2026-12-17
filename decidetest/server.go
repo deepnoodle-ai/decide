@@ -86,7 +86,7 @@ const defaultAPIKey = "test-key-00000000"
 func newServer(opts []Option) *Server {
 	s := &Server{
 		apiKey:   defaultAPIKey,
-		resolved: "jev-1.13.0",
+		resolved: "jev-1.16.0",
 		models: []decide.Model{
 			{Name: "jev-latest", Description: "Most recent stable Jev release.", ReleaseDate: "2026-09-01"},
 			{Name: "jev-preview", Description: "Most recent Jev release of any kind.", ReleaseDate: "2026-09-01"},

@@ -15,7 +15,7 @@ type Option func(*Server)
 func WithAPIKey(key string) Option { return func(s *Server) { s.apiKey = key } }
 
 // WithResolvedModel sets the model name the server reports. Default
-// "jev-1.13.0".
+// "jev-1.16.0".
 func WithResolvedModel(name string) Option { return func(s *Server) { s.resolved = name } }
 
 // WithModels sets what GET /v1/models returns. Default: jev-latest and

@@ -52,7 +52,7 @@ func TestNewClientIgnoresEnv(t *testing.T) {
 	if _, err := srv.Client(t).SystemOne(t.Context(), request()); err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.Requests()[0].Request.Model; got != "jev-latest" {
+	if got := srv.Requests()[0].Request.Model; got != "jev-1.16.0" {
 		t.Fatalf("model %q", got)
 	}
 }
@@ -63,7 +63,7 @@ func TestDefaultAnswers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err) // validation is on: defaults must validate
 	}
-	if resp.Model != "jev-1.13.0" || resp.RequestID != "req_1" {
+	if resp.Model != "jev-1.16.0" || resp.RequestID != "req_1" {
 		t.Fatalf("model %q id %q", resp.Model, resp.RequestID)
 	}
 	if n := resp.Answers["billing"].(*decide.NoulAnswer); n.Noul != 0.5 {

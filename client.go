@@ -29,7 +29,7 @@ type Client struct {
 	validate       bool
 }
 
-const defaultModel = "jev-latest"
+const defaultModel = "jev-1.16.0"
 
 // Version is the version of this SDK. It is sent in the User-Agent and
 // X-TypeSafe-SDK headers.
@@ -40,7 +40,7 @@ const Version = "0.0.0"
 //
 //	API key        TYPESAFE_API_KEY        none: ErrNoAPIKey
 //	Base URL       TYPESAFE_BASE_URL       https://api.typesafe.ai
-//	Default model  TYPESAFE_DEFAULT_MODEL  jev-latest
+//	Default model  TYPESAFE_DEFAULT_MODEL  jev-1.16.0
 //	Log level      TYPESAFE_LOG_LEVEL      silent
 //
 // Environment values are trimmed; blank means unset. TYPESAFE_LOG_LEVEL

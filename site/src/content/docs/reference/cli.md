@@ -141,11 +141,11 @@ decide run sentiment notes.txt --provider cloudflare
 #### `--model`, `-m`
 
 Chooses the model by name. The default is each provider's own model:
-`jev-latest` for `typesafe`, `d1.2` for `liquid`, `clef` for `cloudflare`, `gpt-6-luna` for
+`jev-1.16.0` for `typesafe`, `d1.2` for `liquid`, `clef` for `cloudflare`, `gpt-6-luna` for
 `openai`, and `gemini-decision-2` for `gemini`.
 
 ```sh
-decide run sentiment notes.txt --model jev-1.13.0
+decide run sentiment notes.txt --model jev-1.14.0
 ```
 
 #### `--workers`
@@ -300,10 +300,11 @@ decide models
 
 ```text
 typesafe  key accepted
-  jev-latest    (default)
+  jev-1.16.0    (default)
+  jev-latest
   jev-preview
 
-Choose one with: decide run sentiment notes.txt --model jev-latest
+Choose one with: decide run sentiment notes.txt --model jev-1.16.0
 Checked by listing models.
 Not checked: running decisions, credit, or access to a model.
 ```
@@ -329,14 +330,16 @@ decide models --provider cloudflare
 
 Prints one JSON object instead of text, for scripts. `listed` is false when
 the provider doesn't list its models, and `models` then holds the names
-decide knows.
+decide knows; when `listed` is true, `models` holds the provider's raw list
+(on TypeSafe, its aliases) while `default` names the model decide runs by
+default.
 
 ```json
 {
   "provider": "typesafe",
   "listed": true,
   "checked": "list models",
-  "default": "jev-latest",
+  "default": "jev-1.16.0",
   "models": [{"name": "jev-latest", "description": "", "release_date": ""}]
 }
 ```
@@ -358,7 +361,7 @@ change them.
 
 | Variable | Sets |
 | --- | --- |
-| `TYPESAFE_API_KEY` | the key for Jev, the default provider |
+| `TYPESAFE_API_KEY` | the key for Jev 1.16, the default provider |
 | `TYPESAFE_BASE_URL` | another service that speaks the Jev API |
 | `LIQUID_API_KEY` | the key for d1.2 by Liquid AI |
 | `LIQUID_BASE_URL` | another address for Liquid's decisions API |

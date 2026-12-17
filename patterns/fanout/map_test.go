@@ -112,7 +112,7 @@ func TestMapOrderedAndBounded(t *testing.T) {
 		if r.Index != i || !r.Started || r.Err != nil || r.Response == nil {
 			t.Fatalf("slot %d: %+v", i, r)
 		}
-		if r.Response.Model != "jev-1.13.0" || r.Response.RequestID == "" ||
+		if r.Response.Model != "jev-1.16.0" || r.Response.RequestID == "" ||
 			r.Response.Usage.InputTokens != 100+i {
 			t.Fatalf("slot %d metadata: %+v", i, r.Response)
 		}

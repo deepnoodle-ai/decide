@@ -351,16 +351,28 @@ func printModels(w io.Writer, res modelsResult) {
 		what = "token accepted"
 	}
 	line := fmt.Sprintf("%s  %s", bold(res.Provider), what)
-	if v := displayAddress(strings.TrimSpace(os.Getenv(baseURLVars[res.Provider]))); v != "" {
+	baseURL := strings.TrimSpace(os.Getenv(baseURLVars[res.Provider]))
+	if v := displayAddress(baseURL); v != "" {
 		line += "  " + dim("("+printable(v)+")")
 	}
 	fmt.Fprintln(w, line)
 	if len(res.Models) == 0 {
 		fmt.Fprintln(w, "  no models listed")
 	}
+	// TypeSafe's GET /v1/models lists only aliases (jev-latest, jev-preview),
+	// not versioned IDs like jev-1.16.0. Show the default when talking to
+	// TypeSafe so the user sees what decide runs unless they pass --model.
+	prependDefault := res.Provider == "typesafe" && len(res.Models) > 0 &&
+		res.Default != "" && isTypeSafeHost(baseURL) && !hasModel(res.Models, res.Default)
 	width := 0
+	if prependDefault {
+		width = len(clean(res.Default))
+	}
 	for _, m := range res.Models {
 		width = max(width, len(clean(m.Name)))
+	}
+	if prependDefault {
+		fmt.Fprintf(w, "  %-*s   %s\n", width, clean(res.Default), dim("(default)"))
 	}
 	for _, m := range res.Models {
 		name := clean(m.Name)
@@ -386,7 +398,11 @@ func printModels(w io.Writer, res modelsResult) {
 		if res.Provider != "typesafe" {
 			flag = " --provider " + res.Provider
 		}
-		fmt.Fprintf(w, "%s decide run sentiment notes.txt%s --model %s\n", dim("Choose one with:"), flag, clean(res.Default))
+		example := res.Default
+		if !prependDefault && !hasModel(res.Models, res.Default) {
+			example = res.Models[0].Name
+		}
+		fmt.Fprintf(w, "%s decide run sentiment notes.txt%s --model %s\n", dim("Choose one with:"), flag, clean(example))
 	}
 	switch res.Provider {
 	case "cloudflare":
@@ -399,4 +415,25 @@ func printModels(w io.Writer, res modelsResult) {
 		fmt.Fprintln(w, "Checked by listing models.")
 		fmt.Fprintln(w, "Not checked: running decisions, credit, or access to a model.")
 	}
+}
+
+func isTypeSafeHost(raw string) bool {
+	if raw == "" {
+		return true
+	}
+	u, err := neturl.Parse(raw)
+	if err != nil {
+		return false
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	return host == "api.typesafe.ai" || (strings.HasPrefix(host, "api.") && strings.HasSuffix(host, ".typesafe.ai"))
+}
+
+func hasModel(models []decide.Model, name string) bool {
+	for _, m := range models {
+		if m.Name == name {
+			return true
+		}
+	}
+	return false
 }

@@ -75,7 +75,7 @@ func TestMarkdownFormat(t *testing.T) {
 	if out.code != 0 {
 		t.Fatalf("exit %d: %s", out.code, out.stderr)
 	}
-	contains(t, out.stdout, "**2 answered** · nothing flagged · typesafe jev-latest · run ",
+	contains(t, out.stdout, "**2 answered** · nothing flagged · typesafe jev-1.16.0 · run ",
 		"| | Item | risk | maintainability |\n| --- | --- | --- | --- |\n|  | src/a.go | no 80% | 4.0 of 4 |\n")
 	if strings.Contains(out.stdout, "<details>") {
 		t.Errorf("with nothing flagged, every item is in one table:\n%s", out.stdout)

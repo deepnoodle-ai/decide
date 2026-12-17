@@ -411,7 +411,7 @@ func TestValueProviderChoice(t *testing.T) {
 		}
 		// A judgment template chooses as before.
 		out := h.run("", "run", "sentiment", "invoice.txt")
-		contains(t, out.stderr, "· typesafe jev-latest")
+		contains(t, out.stderr, "· typesafe jev-1.16.0")
 		// --model clairic means Cloudflare, even with a Liquid key set.
 		for _, m := range []string{"clairic", "clairic-flash"} {
 			out = h.run("", "run", "fields", "invoice.txt", "--model", m)

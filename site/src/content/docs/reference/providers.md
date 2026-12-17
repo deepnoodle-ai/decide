@@ -6,8 +6,9 @@ description: The five decision models decide runs on, and how to point it at you
 decide runs on five decision models, through the same commands and
 templates:
 
-- **Jev** by [TypeSafe](https://docs.typesafe.ai/introduction), the
-  default, with the `jev-latest` model. It reads text only:
+- **Jev 1.16** by [TypeSafe](https://docs.typesafe.ai/models), the
+  default, with the `jev-1.16.0` model (TypeSafe's LTSafe release;
+  `jev-latest` and `jev-preview` aliases are also accepted). It reads text only:
 
   ```sh
   export TYPESAFE_API_KEY=...

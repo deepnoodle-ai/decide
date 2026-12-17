@@ -3,7 +3,7 @@
 //
 // Thresholds must be measured on your own data. This package ships no
 // numbers and no default measure. Once thresholds are tuned, pin a
-// versioned model ID (for example "jev-1.13.0"), because an alias such as
+// versioned model ID (for example "jev-1.16.0"), because an alias such as
 // "jev-latest" can move without any change on your side. Nothing here
 // claims that gating makes a system safer or more accurate.
 //
