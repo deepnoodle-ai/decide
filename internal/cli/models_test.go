@@ -839,6 +839,7 @@ func TestModelsLiquid(t *testing.T) {
 		want   string
 	}{
 		{200, `{"models":[{"name":"d1.2"},{"name":"d1.2-ultra"}]}`, 0, "liquid  key accepted"},
+		{200, `{"models":[{"name":"d1.2-ultra"}]}`, 0, "liquid  key accepted"},
 		{200, `{"data":[]}`, 1, "the answer was not what liquid sends"},
 		{401, `{"error":{"message":"invalid key"}}`, 1, "The liquid provider rejected LIQUID_API_KEY (status 401)"},
 	} {
@@ -862,8 +863,11 @@ func TestModelsLiquid(t *testing.T) {
 			contains(t, out.stdout+out.stderr, tc.want)
 			lacks(t, out.stdout+out.stderr, "liquid_secret")
 			if tc.code == 0 {
-				contains(t, out.stdout, "d1.2", "(default)", "d1.2-ultra",
+				contains(t, out.stdout, "d1.2-ultra",
 					"decide run sentiment notes.txt --provider liquid --model d1.2", typeSafeChecked)
+				if strings.Contains(tc.body, `"d1.2"`) {
+					contains(t, out.stdout, "d1.2", "(default)")
+				}
 			}
 			if tc.status == 401 {
 				contains(t, out.stderr, "Check that LIQUID_API_KEY holds a valid key.", "decide models --provider liquid")

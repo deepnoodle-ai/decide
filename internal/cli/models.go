@@ -399,7 +399,7 @@ func printModels(w io.Writer, res modelsResult) {
 			flag = " --provider " + res.Provider
 		}
 		example := res.Default
-		if !prependDefault && !hasModel(res.Models, res.Default) {
+		if res.Provider == "typesafe" && !prependDefault && !hasModel(res.Models, res.Default) {
 			example = res.Models[0].Name
 		}
 		fmt.Fprintf(w, "%s decide run sentiment notes.txt%s --model %s\n", dim("Choose one with:"), flag, clean(example))
